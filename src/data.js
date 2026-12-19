@@ -1,0 +1,552 @@
+/**
+ * Shady Office Tycoon — Static Game Data (Single Source of Truth: SPEC.md Section 4)
+ * Pure ES Module, zero DOM dependencies.
+ */
+
+export const ECONOMY = {
+  GOAL_CLEAN_CASH: 5_000_000,
+  MAX_WEEKS: 240,
+  WEEKS_PER_MONTH: 4,
+  WEEKS_PER_YEAR: 48,
+  SLOTS_PER_FLOOR: 3,
+
+  // Room upgrades (Levels 1-3)
+  MAX_ROOM_LEVEL: 3,
+  LEVEL_MULTS: [1.0, 1.25, 1.55],
+  UPGRADE_COST_MULTS: [1.0, 1.8, 3.0],
+
+  // Anti-softlock
+  LOAN_AMOUNT: 30_000,
+  MAX_DEBT: 150_000,
+  DEBT_INTEREST_RATE: 0.10, // 10% per month (Week 4)
+  DEMOLISH_REFUND_RATE: 0.50,
+
+  // Laundering & Heat
+  OVER_LAUNDER_STEP: 10_000,
+  OVER_LAUNDER_HEAT_PER_STEP: 3,
+  BRIBE_PER_TIER: 30_000,
+  RELOCATE_BASE_COST: 90_000, // multiplied by buildingTier (discounted 30% with relocator)
+  SHREDDER_BURN_HEAT: 12,
+  SHREDDER_COOLDOWN_WEEKS: 8,
+  PAGE_ADMIN_SPIN_COST: 15_000,
+  PAGE_ADMIN_SPIN_HEAT: 15,
+  PAGE_ADMIN_COOLDOWN_WEEKS: 6,
+
+  // Snitch
+  SNITCH_LOYALTY_THRESHOLD: 35,
+  SNITCH_CHANCE_PER_WEEK: 0.15,
+  SNITCH_HEAT_PER_WEEK: 2.5,
+  SNITCH_CLUE_INTERVAL_WEEKS: 2,
+  SNITCH_CATCH_HEAT_RELIEF: 15,
+  SNITCH_HUSH_MONEY: 10_000,
+  SNITCH_EXPOSE_HEAT: 10,
+  WRONG_ACCUSE_MORALE_HIT: 20,
+
+  // Freshness
+  FRESHNESS_MIN: 10,
+  FRESHNESS_MAX: 100,
+  FRESHNESS_DECAY_PER_ROOM: 4,
+  FRESHNESS_RECOVERY_IDLE: 2,
+
+  // Staff hiring
+  HIRE_COST_BASE: 5_000,
+  BASE_SALARY_BY_SKILL: [2_500, 4_200, 6_500]
+};
+
+/** 4.1 Starting Archetypes */
+export const ARCHETYPES = {
+  sales: {
+    id: 'sales',
+    name: 'สายเซลส์ขายตรงเก่า',
+    desc: 'สคริปต์ความสดใหม่ตกช้าลง 20%, รายได้คอลเซ็นเตอร์ +10%',
+    freshnessDecayMult: 0.8,
+    opsIncomeMult: 1.1,
+    b1CostMult: 1.0,
+    b1ProdMult: 1.0,
+    bribeCostMult: 1.0,
+    freeInformantAtTier2: false
+  },
+  tech: {
+    id: 'tech',
+    name: 'สายไอทีใต้ดิน',
+    desc: 'ค่าสร้างห้องชั้น B1 ถูกกว่า 25%, ผลิตซิม/ข้อมูลได้ +25%',
+    freshnessDecayMult: 1.0,
+    opsIncomeMult: 1.08,
+    b1CostMult: 0.75,
+    b1ProdMult: 1.25,
+    bribeCostMult: 1.0,
+    freeInformantAtTier2: false
+  },
+  insider: {
+    id: 'insider',
+    name: 'สายเด็กเส้น',
+    desc: 'เริ่มเกมมีสายข่าวโรงพักฟรี (เมื่อถึง Tier 2), ค่าจ่ายส่วย/ปิดปากถูกลง 25%',
+    freshnessDecayMult: 1.0,
+    opsIncomeMult: 0.90,
+    b1CostMult: 1.0,
+    b1ProdMult: 1.0,
+    bribeCostMult: 0.75,
+    freeInformantAtTier2: true
+  }
+};
+
+/** 4.2 Building Tiers */
+export const BUILDING_TIERS = {
+  1: {
+    tier: 1,
+    name: 'ตึกแถวเก่า',
+    floors: ['F1', 'F2'],
+    monthlyRent: 4_000,
+    upgradeCleanCost: 0
+  },
+  2: {
+    tier: 2,
+    name: 'ออฟฟิศชานเมือง',
+    floors: ['B1', 'F1', 'F2', 'F3'],
+    monthlyRent: 12_000,
+    upgradeCleanCost: 80_000
+  },
+  3: {
+    tier: 3,
+    name: 'ตึกหรูชายแดน',
+    floors: ['B1', 'F1', 'F2', 'F3', 'F4'],
+    monthlyRent: 28_000,
+    upgradeCleanCost: 300_000
+  }
+};
+
+/** 4.3 Rooms */
+export const ROOMS = {
+  // F1: Front / Laundering
+  laundry: {
+    id: 'laundry',
+    name: 'ร้านซักรีด 24 ชม.',
+    zone: 'front',
+    allowedFloors: ['F1'],
+    minTier: 1,
+    buildCost: 8_000,
+    cleanCap: 30_000,
+    legitIncome: 2_500
+  },
+  boba: {
+    id: 'boba',
+    name: 'ร้านชานมไข่มุก',
+    zone: 'front',
+    allowedFloors: ['F1'],
+    minTier: 1,
+    buildCost: 18_000,
+    cleanCap: 65_000,
+    legitIncome: 5_500
+  },
+  art_gallery: {
+    id: 'art_gallery',
+    name: 'แกลเลอรีศิลปะทิพย์',
+    zone: 'front',
+    allowedFloors: ['F1'],
+    minTier: 2,
+    buildCost: 50_000,
+    cleanCap: 180_000,
+    legitIncome: 12_000
+  },
+
+  // F2-F4: Operations
+  parcel_call: {
+    id: 'parcel_call',
+    name: 'ห้องโทรพัสดุตกค้าง',
+    zone: 'ops',
+    allowedFloors: ['F2', 'F3', 'F4'],
+    minTier: 1,
+    buildCost: 10_000,
+    simsPerWeek: 5,
+    leadsPerWeek: 0,
+    baseIncome: 4_500,
+    baseHeat: 1.5,
+    defaultScript: 'sc_parcel',
+    category: 'parcel'
+  },
+  romance_chat: {
+    id: 'romance_chat',
+    name: 'ห้องหลอกรักออนไลน์',
+    zone: 'ops',
+    allowedFloors: ['F2', 'F3', 'F4'],
+    minTier: 1,
+    buildCost: 22_000,
+    simsPerWeek: 8,
+    leadsPerWeek: 5,
+    baseIncome: 9_500,
+    baseHeat: 2.5,
+    defaultScript: 'sc_romance',
+    category: 'romance'
+  },
+  crypto_desk: {
+    id: 'crypto_desk',
+    name: 'ห้องคริปโต/หุ้นทิพย์',
+    zone: 'ops',
+    allowedFloors: ['F2', 'F3', 'F4'],
+    minTier: 2,
+    buildCost: 45_000,
+    simsPerWeek: 12,
+    leadsPerWeek: 10,
+    baseIncome: 19_000,
+    baseHeat: 4.5,
+    defaultScript: 'sc_crypto',
+    category: 'crypto'
+  },
+  ai_voice: {
+    id: 'ai_voice',
+    name: 'ห้องบอต AI / ปลอมเสียง',
+    zone: 'ops',
+    allowedFloors: ['F2', 'F3', 'F4'],
+    minTier: 3,
+    buildCost: 90_000,
+    simsPerWeek: 15,
+    leadsPerWeek: 15,
+    baseIncome: 35_000,
+    baseHeat: 6.0,
+    defaultScript: 'sc_romance',
+    category: 'ai'
+  },
+
+  // B1: Underground Support (Tier 2+)
+  sim_farm: {
+    id: 'sim_farm',
+    name: 'ห้องฟาร์มซิมผี',
+    zone: 'support',
+    allowedFloors: ['B1'],
+    minTier: 2,
+    buildCost: 25_000,
+    simsProduced: 25
+  },
+  data_scrape: {
+    id: 'data_scrape',
+    name: 'ห้องดูดข้อมูล',
+    zone: 'support',
+    allowedFloors: ['B1'],
+    minTier: 2,
+    buildCost: 28_000,
+    leadsProduced: 20
+  },
+  shredder: {
+    id: 'shredder',
+    name: 'ห้องทำลายเอกสาร',
+    zone: 'support',
+    allowedFloors: ['B1'],
+    minTier: 2,
+    buildCost: 30_000,
+    heatReduction: 2
+  },
+  rd_lab: {
+    id: 'rd_lab',
+    name: 'ห้องวิจัยมุก R&D',
+    zone: 'support',
+    allowedFloors: ['B1'],
+    minTier: 2,
+    buildCost: 35_000,
+    unlocksRd: true
+  },
+  break_room: {
+    id: 'break_room',
+    name: 'ห้องพักพนักงาน',
+    zone: 'support',
+    allowedFloors: ['B1'],
+    minTier: 2,
+    buildCost: 20_000,
+    moralePerWeek: 3,
+    snitchChanceMult: 0.5
+  }
+};
+
+/** 4.4 Room Combos */
+export const ROOM_COMBOS = {
+  voice_romance: {
+    id: 'voice_romance',
+    name: 'เสียงหล่อโอนไว',
+    desc: 'ai_voice อยู่ชั้นเดียวกับ romance_chat → รายได้ทั้งสองห้อง +30%',
+    incomeBonus: 0.30
+  },
+  clean_sweep: {
+    id: 'clean_sweep',
+    name: 'เนียนกริบ',
+    desc: 'มีร้านชั้น F1 ครบ 3 ห้อง + มี shredder ชั้น B1 → Heat ทั้งตึกขึ้นช้าลง 25%',
+    heatMult: 0.75
+  },
+  underground_loop: {
+    id: 'underground_loop',
+    name: 'ครบวงจรใต้ดิน',
+    desc: 'มี sim_farm + data_scrape ชั้น B1 → ลดอัตราการใช้ซิม/ข้อมูลของทั้งตึก 20%',
+    resourceUseMult: 0.80
+  },
+  boba_cover: {
+    id: 'boba_cover',
+    name: 'ชานมบังตา',
+    desc: 'boba อยู่ตรงใต้ห้องปฏิบัติการใดๆ → เพดานฟอกเงินของ boba +20%',
+    launderCapBonus: 0.20
+  }
+};
+
+/** 4.5 Scripts & R&D Crafting */
+export const SCRIPTS = {
+  sc_parcel: {
+    id: 'sc_parcel',
+    name: 'พัสดุดาวอังคาร',
+    incomeMult: 1.0,
+    heatMult: 1.0,
+    isCrafted: false,
+    unlockCost: 0
+  },
+  sc_romance: {
+    id: 'sc_romance',
+    name: 'เจ้าชายต่างแดน',
+    incomeMult: 1.3,
+    heatMult: 1.2,
+    isCrafted: false,
+    unlockCost: 8_000
+  },
+  sc_crypto: {
+    id: 'sc_crypto',
+    name: 'คอร์สช้อนทองคำ',
+    incomeMult: 1.6,
+    heatMult: 1.5,
+    isCrafted: false,
+    unlockCost: 18_000
+  },
+  sc_ai_prince: {
+    id: 'sc_ai_prince',
+    name: 'เจ้าชายเสียงหล่อ AI',
+    incomeMult: 2.1,
+    heatMult: 1.6,
+    isCrafted: true,
+    craftWeeks: 2,
+    craftCost: 25_000,
+    requiresScript: 'sc_romance',
+    requiresRoom: 'ai_voice'
+  },
+  sc_vip_parcel: {
+    id: 'sc_vip_parcel',
+    name: 'พัสดุทองคำ VIP',
+    incomeMult: 1.8,
+    heatMult: 1.3,
+    isCrafted: true,
+    craftWeeks: 2,
+    craftCost: 20_000,
+    requiresScript: 'sc_parcel',
+    requiresSecondScript: 'sc_crypto'
+  }
+};
+
+/** 4.6 Staff Traits & Snitch Clues */
+export const STAFF_TRAITS = {
+  sweet_talk: {
+    id: 'sweet_talk',
+    name: 'ปากหวาน',
+    desc: 'สาย Romance รายได้ +25%'
+  },
+  fragile: {
+    id: 'fragile',
+    name: 'ใจบาง',
+    desc: 'เวลาเจออีเวนต์โดนเหยื่อด่า ขวัญตก x2'
+  },
+  greedy: {
+    id: 'greedy',
+    name: 'หัวหมอ',
+    desc: 'แอบหักเงินเทา 5% แต่ปิดยอดไว +15%'
+  },
+  veteran: {
+    id: 'veteran',
+    name: 'มือเก๋า',
+    desc: 'บัฟเพื่อนร่วมชั้น +10% รายได้'
+  }
+};
+
+export const STAFF_NAMES = [
+  'สมชาย', 'น้องมิ้นต์', 'เจ๊ต้อย', 'ไอ้ปื๊ด', 'บาส', 'แพรว',
+  'เก่ง', 'นุ๊ก', 'ต้อม', 'ออย', 'ป๊อป', 'เมย์', 'ตั้ม', 'หนิง'
+];
+
+export const SNITCH_CLUES = [
+  'ชอบแอบออกไปคุยโทรศัพท์หลังตึกตอนพักเที่ยง',
+  'ขวัญกำลังใจต่ำมากแต่ไม่ยอมลาออกสักที',
+  'แอบถ่ายรูปบอร์ดรายชื่อลูกค้าเก็บไว้ในมือถือ'
+];
+
+/** Resource Market (Tier 2+) */
+export const RESOURCE_PACKS = {
+  leads: { id: 'leads', name: 'รายชื่อเหยื่อ (50 รายชื่อ)', amount: 50, cost: 4_500 },
+  sims: { id: 'sims', name: 'ซิมผีเหมาโหล (50 ซิม)', amount: 50, cost: 4_000 },
+  mules: { id: 'mules', name: 'บัญชีม้าสำรอง (2 บัญชี)', amount: 2, cost: 12_000 }
+};
+
+/** Connections (Tier 3 or week >= 97; insider gets copInformant free at Tier 2) */
+export const CONNECTIONS = {
+  copInformant: {
+    id: 'copInformant',
+    name: 'สายข่าวโรงพัก',
+    desc: 'เห็นคำเตือนตำรวจลงล่วงหน้า 2 สัปดาห์',
+    cost: 45_000
+  },
+  pageAdmin: {
+    id: 'pageAdmin',
+    name: 'แอดมินเพจดัง',
+    desc: 'กดปั่นข่าวกลบกระแสลด Heat -15 (คูลดาวน์ 6 สัปดาห์)',
+    cost: 55_000
+  },
+  relocator: {
+    id: 'relocator',
+    name: 'นายหน้าย้ายตึกด่วน',
+    desc: 'ลดค่าย้ายฐานหนีตำรวจลง 30%',
+    cost: 40_000
+  }
+};
+
+/** Rival Gangs (Tier 3 or week >= 97) */
+export const INITIAL_RIVALS = [
+  { id: 'rv_1', name: 'แก๊งตึกแดง', power: 50, hostility: 20, raidedWeeksLeft: 0 },
+  { id: 'rv_2', name: 'แก๊งซอยเก้าสายฟ้า', power: 65, hostility: 15, raidedWeeksLeft: 0 }
+];
+
+/** Rival Sabotage Actions (Tier 3+) */
+export const RIVAL_ACTIONS = {
+  tip_police: {
+    id: 'tip_police',
+    name: 'ส่งเบาะแสให้ตำรวจลง',
+    desc: 'พักงานคู่แข่ง 4 สัปดาห์, ลดความแค้น -25, ลด Heat เรา -3',
+    cost: 15_000
+  },
+  bot_spam: {
+    id: 'bot_spam',
+    name: 'ยิงบอตป่วนระบบ',
+    desc: 'ลดพลังคู่แข่ง -10, ลดความแค้น -20, เก็บตกเงินเทา +6,000',
+    cost: 10_000
+  },
+  poach_staff: {
+    id: 'poach_staff',
+    name: 'ซื้อตัวลูกน้องคู่แข่ง',
+    desc: 'ดึงลูกน้อง Lv.2 เข้าทีมทันที, ลดพลังคู่แข่ง -8 (ความแค้น +15)',
+    cost: 18_000
+  }
+};
+
+/** Satirical News Ticker Items (Safe cartoon tone) */
+export const NEWS_POOL = [
+  {
+    id: 'news_mars_viral',
+    text: 'ไวรัลขำกลิ้ง! ชาวเน็ตแห่เล่นมุก "พัสดุดาวอังคาร" ยอดโทรพุ่ง +20%',
+    effectType: 'income_mult',
+    value: 1.2,
+    weeksLeft: 3
+  },
+  {
+    id: 'news_police_campaign',
+    text: 'สัปดาห์รณรงค์รู้ทันมุกเก่า! เกจตำรวจพุ่งไวขึ้น +25%',
+    effectType: 'heat_mult',
+    value: 1.25,
+    weeksLeft: 3
+  },
+  {
+    id: 'news_boba_boom',
+    text: 'กระแสชานมไข่มุกและซักรีด 24 ชม. ฮิตติดเทรนด์ รายได้หน้าร้าน +30%',
+    effectType: 'front_mult',
+    value: 1.3,
+    weeksLeft: 4
+  },
+  {
+    id: 'news_sim_crackdown',
+    text: 'ค่ายมือถือตรวจเข้มซิมลงทะเบียนปลอม ต้นทุนอารมณ์ตึงเล็กน้อย',
+    effectType: 'heat_mult',
+    value: 1.15,
+    weeksLeft: 2
+  },
+  {
+    id: 'news_payday_fever',
+    text: 'คนเมืองกระเป๋าตุงต้นเดือน ลูกค้าใจดีโอนไว รายได้ +15%',
+    effectType: 'income_mult',
+    value: 1.15,
+    weeksLeft: 2
+  }
+];
+
+/** Satirical Events (Auto-Pause popups) */
+export const EVENTS_POOL = [
+  {
+    id: 'ev_angry_auntie',
+    title: 'ป้าข้างบ้านโทรมาด่ากลับ!',
+    text: 'เหยื่อรู้ทันมุกพัสดุดาวอังคาร สวดยับยาว 15 นาที ลูกน้องหน้าเสียทั้งชั้น',
+    isVictimScold: true,
+    choices: [
+      {
+        label: 'เลี้ยงชานมปลอบใจ (-3,000 เงินเทา, ขวัญ +6)',
+        dirtyCash: -3_000,
+        morale: 6,
+        heat: 0
+      },
+      {
+        label: 'ปล่อยผ่านให้ทำใจ (ขวัญ -8, Heat +2)',
+        dirtyCash: 0,
+        morale: -8,
+        heat: 2
+      }
+    ]
+  },
+  {
+    id: 'ev_viral_page',
+    title: 'เพจแฉลงรูปหน้าร้าน!',
+    text: 'มีคนถ่ายรูปร้านบังหน้าเราไปโพสต์ถามว่า "ทำไมร้านซักรีดมีไฟเปิดทั้งตึก?"',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'ยิงโฆษณาโปรซักฟรีกลบกระแส (-8,000 เงินเทา, Heat -5)',
+        dirtyCash: -8_000,
+        morale: 2,
+        heat: -5
+      },
+      {
+        label: 'ทำเป็นไม่รู้ไม่ชี้ (Heat +7)',
+        dirtyCash: 0,
+        morale: -3,
+        heat: 7
+      }
+    ]
+  },
+  {
+    id: 'ev_tech_glitch',
+    title: 'บอตตอบแชตเพี้ยน!',
+    text: 'สคริปต์เจ้าชายต่างแดนดันส่งสูตรต้มยำกุ้งไปให้ลูกค้าแทน ลูกค้าดันชอบ!',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'ขายสูตรอาหารต่อเลย! (+6,000 เงินขาว, ขวัญ +4)',
+        cleanCash: 6_000,
+        morale: 4,
+        heat: -2
+      },
+      {
+        label: 'รีบดึงกลับเข้าสคริปต์เดิม (+5,000 เงินเทา, Heat +3)',
+        dirtyCash: 5_000,
+        morale: 0,
+        heat: 3
+      }
+    ]
+  },
+  {
+    id: 'ev_staff_party',
+    title: 'ลูกน้องขอจัดหมูกระทะดาดฟ้า',
+    text: 'ทำงานหนักมาทั้งเดือน ทีมงานอยากตั้งเตาหมูกระทะคลายเครียด',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'บอสเลี้ยงเอง! (-4,000 เงินเทา, ขวัญ +12, ภักดี +8)',
+        dirtyCash: -4_000,
+        morale: 12,
+        loyaltyAll: 8,
+        heat: 1
+      },
+      {
+        label: 'งดก่อน ช่วงนี้ประหยัด (ขวัญ -6, ภักดี -5)',
+        dirtyCash: 0,
+        morale: -6,
+        loyaltyAll: -5,
+        heat: 0
+      }
+    ]
+  }
+];

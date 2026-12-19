@@ -1,0 +1,638 @@
+/**
+ * Shady Office Tycoon — Phase 2 Main Entry Point
+ * Wires Auto-Tick + Smart Auto-Pause, localStorage persistence, and UI actions.
+ */
+
+import {
+  createInitialState,
+  getRoomCleanCap,
+  buildRoom,
+  upgradeRoom,
+  demolishRoom,
+  setLaunderTarget,
+  unlockScript,
+  setRoomScript,
+  startRdCraft,
+  hireStaff,
+  assignStaff,
+  investigateStaff,
+  buyResource,
+  upgradeBuilding,
+  buyConnection,
+  useShredderBurn,
+  usePageAdminSpin,
+  relocateBase,
+  sabotageRival,
+  toggleOverdrive,
+  takeLoan,
+  repayDebt,
+  resolveRaid,
+  resolveEvent,
+  retireNow,
+  isTier2Unlocked,
+  isTier3Unlocked,
+  tickWeek
+} from './engine.js';
+import { createTimeController } from './time.js';
+import { createAudioController } from './audio.js';
+import { redeemPromoCode, detectInAppBrowser } from './codes.js';
+import {
+  loadLocalSave,
+  writeLocalSave,
+  clearLocalSave,
+  exportSaveCode,
+  importSaveCode
+} from './save.js';
+import { renderApp } from './ui.js';
+
+const root = document.getElementById('app');
+const timeCtrl = createTimeController(1);
+const audioCtrl = createAudioController();
+const inAppInfo = detectInAppBrowser(navigator.userAgent, window.location.search);
+
+let savedGame = loadLocalSave();
+let gameState = savedGame || createInitialState();
+
+const uiState = {
+  screen: 'start', // "start" | "play"
+  bossName: gameState.bossName || 'บอสใหญ่',
+  selectedArchetype: gameState.archetype || 'sales',
+  hasSavedGame: Boolean(savedGame),
+  modal: inAppInfo.isInApp ? 'inapp' : null, // null | "build" | "room" | "staff" | "scripts" | "codex" | "settings" | "donate" | "inapp"
+  inAppName: inAppInfo.appName,
+  audioPrefs: audioCtrl.getPrefs(),
+  promoCodeDraft: '',
+  staffTab: 'roster', // "roster" | "resources" | "rescue"
+  scriptsTab: 'scripts', // "scripts" | "connections" | "rivals"
+  confirmFireStaffId: null,
+  selectedRoomKey: null,
+  placementRoomType: null,
+  monthlyReport: null,
+  unlockNotice: null,
+  zoomOut: false,
+  exportCode: '',
+  statusMsg: '',
+  statusError: false
+};
+
+function makeUnlockNotice(tier) {
+  if (tier === 2) {
+    return {
+      tier: 2,
+      title: 'ปลดล็อก Tier 2: ออฟฟิศชานเมือง!',
+      subtitle: 'ขยายกิจการใหญ่ขึ้นแล้ว แต่ระบบคอขวดและความลับใต้ดินเริ่มทำงานเต็มรูปแบบ',
+      items: [
+        'ชั้นใต้ดิน B1 และชั้น F3 สำหรับวางห้องสนับสนุนและห้องทำเงินเพิ่ม',
+        'คลังทรัพยากร (ซิมผี / รายชื่อเหยื่อ / บัญชีม้า) และตลาดมืด',
+        'ห้องวิจัย R&D สำหรับผสมสคริปต์ระดับสูง',
+        'ระบบหนอนบ่อนไส้ & เบาะแสสืบสวนพนักงานที่ความภักดีต่ำ'
+      ]
+    };
+  }
+  return {
+    tier: 3,
+    title: 'ปลดล็อก Tier 3: ตึกหรูชายแดน!',
+    subtitle: 'เข้าสู่สมรภูมิใหญ่เต็มตัว ระวังทั้งตำรวจและแก๊งคู่แข่ง!',
+    items: [
+      'ชั้น F4 และห้องบอต AI / ปลอมเสียง',
+      'สายสัมพันธ์ใต้ดิน (สายข่าวโรงพัก, แอดมินเพจดัง, นายหน้าย้ายฐาน)',
+      'แก๊งคู่แข่ง (Rivals) พร้อมปฏิบัติการส่งตำรวจลง, ยิงบอตป่วน และซื้อตัวลูกน้อง'
+    ]
+  };
+}
+
+function syncPauseFlags() {
+  timeCtrl.setPauseFlag('modalOpen', uiState.screen !== 'play' || Boolean(uiState.modal));
+  timeCtrl.setPauseFlag('eventPending', Boolean(gameState.pendingEvent));
+  timeCtrl.setPauseFlag('monthlyReportOpen', Boolean(uiState.monthlyReport));
+  timeCtrl.setPauseFlag('unlockNoticeOpen', Boolean(uiState.unlockNotice));
+  timeCtrl.setPauseFlag('placementMode', Boolean(uiState.placementRoomType));
+  timeCtrl.setPauseFlag('hidden', document.visibilityState === 'hidden');
+  timeCtrl.setPauseFlag('ended', Boolean(gameState.ending));
+}
+
+function render() {
+  syncPauseFlags();
+  renderApp(root, gameState, uiState, timeCtrl.getSnapshot());
+}
+
+function commitState(nextState) {
+  gameState = nextState;
+  writeLocalSave(gameState);
+  uiState.hasSavedGame = true;
+  render();
+}
+
+// Smart Auto-Pause & Audio Auto-Suspend on tab switch / minimize
+document.addEventListener('visibilitychange', () => {
+  const hidden = document.visibilityState === 'hidden';
+  audioCtrl.setHidden(hidden);
+  syncPauseFlags();
+  if (uiState.screen === 'play') render();
+});
+
+// Guard against accidental tick shifts while finger is pressing down on screen
+root.addEventListener('pointerdown', () => {
+  audioCtrl.unlock();
+  timeCtrl.setPauseFlag('pointerHeld', true);
+});
+const releasePointer = () => {
+  timeCtrl.setPauseFlag('pointerHeld', false);
+};
+window.addEventListener('pointerup', releasePointer);
+window.addEventListener('pointercancel', releasePointer);
+
+// Track inputs without re-rendering on every keystroke
+root.addEventListener('input', (e) => {
+  if (e.target.id === 'boss-name-input') {
+    uiState.bossName = e.target.value;
+  } else if (e.target.id === 'promo-code-input') {
+    uiState.promoCodeDraft = e.target.value;
+  }
+});
+
+// Unified delegated click handler
+root.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const action = btn.dataset.action;
+  audioCtrl.unlock();
+  if (action !== 'toggle-sfx' && action !== 'toggle-bgm') {
+    audioCtrl.playSfx('click');
+  }
+
+  if (action === 'pick-archetype') {
+    uiState.selectedArchetype = btn.dataset.archetype;
+    render();
+    return;
+  }
+
+  if (action === 'start-new-game') {
+    gameState = createInitialState({
+      bossName: uiState.bossName.trim() || 'บอสใหญ่',
+      archetype: uiState.selectedArchetype
+    });
+    writeLocalSave(gameState);
+    uiState.hasSavedGame = true;
+    uiState.screen = 'play';
+    uiState.modal = null;
+    uiState.monthlyReport = null;
+    uiState.placementRoomType = null;
+    timeCtrl.resetProgress();
+    timeCtrl.setSpeed(1);
+    render();
+    return;
+  }
+
+  if (action === 'continue-save') {
+    const loaded = loadLocalSave();
+    if (loaded) {
+      gameState = loaded;
+      uiState.screen = 'play';
+      uiState.modal = null;
+      uiState.monthlyReport = null;
+      uiState.placementRoomType = null;
+      timeCtrl.resetProgress();
+      render();
+    }
+    return;
+  }
+
+  if (action === 'back-to-start') {
+    clearLocalSave();
+    uiState.hasSavedGame = false;
+    uiState.screen = 'start';
+    uiState.modal = null;
+    uiState.monthlyReport = null;
+    render();
+    return;
+  }
+
+  if (action === 'cycle-speed') {
+    timeCtrl.cycleSpeed();
+    render();
+    return;
+  }
+
+  if (action === 'toggle-zoom') {
+    uiState.zoomOut = !uiState.zoomOut;
+    render();
+    return;
+  }
+
+  if (action === 'open-modal') {
+    uiState.modal = btn.dataset.modal;
+    uiState.placementRoomType = null;
+    uiState.confirmFireStaffId = null;
+    uiState.statusMsg = '';
+    uiState.statusError = false;
+    render();
+    return;
+  }
+
+  if (action === 'close-modal') {
+    uiState.modal = null;
+    uiState.selectedRoomKey = null;
+    uiState.confirmFireStaffId = null;
+    uiState.statusMsg = '';
+    render();
+    return;
+  }
+
+  if (action === 'close-monthly') {
+    uiState.monthlyReport = null;
+    render();
+    return;
+  }
+
+  if (action === 'close-unlock-notice') {
+    uiState.unlockNotice = null;
+    render();
+    return;
+  }
+
+  if (action === 'set-staff-tab') {
+    uiState.staffTab = btn.dataset.tab;
+    uiState.confirmFireStaffId = null;
+    uiState.statusMsg = '';
+    render();
+    return;
+  }
+
+  if (action === 'set-scripts-tab') {
+    uiState.scriptsTab = btn.dataset.tab;
+    uiState.statusMsg = '';
+    render();
+    return;
+  }
+
+  if (action === 'open-room') {
+    uiState.selectedRoomKey = btn.dataset.roomKey;
+    uiState.modal = 'room';
+    render();
+    return;
+  }
+
+  if (action === 'open-build-for-slot') {
+    uiState.modal = 'build';
+    render();
+    return;
+  }
+
+  if (action === 'start-placement') {
+    uiState.placementRoomType = btn.dataset.roomType;
+    uiState.modal = null;
+    render();
+    return;
+  }
+
+  if (action === 'cancel-placement') {
+    uiState.placementRoomType = null;
+    render();
+    return;
+  }
+
+  if (action === 'place-room-slot') {
+    const res = buildRoom(gameState, btn.dataset.roomKey, uiState.placementRoomType);
+    uiState.placementRoomType = null;
+    if (res.ok) {
+      audioCtrl.playSfx('build');
+      commitState(res.state);
+    } else render();
+    return;
+  }
+
+  if (action === 'upgrade-building') {
+    const prevTier2 = isTier2Unlocked(gameState);
+    const prevTier3 = isTier3Unlocked(gameState);
+    const res = upgradeBuilding(gameState);
+    if (res.ok) {
+      audioCtrl.playSfx('unlock');
+      uiState.modal = null;
+      if (res.tier === 2 && !prevTier2) {
+        uiState.unlockNotice = makeUnlockNotice(2);
+      } else if (res.tier === 3 && !prevTier3) {
+        uiState.unlockNotice = makeUnlockNotice(3);
+      }
+      commitState(res.state);
+    }
+    return;
+  }
+
+  if (action === 'relocate-base') {
+    const res = relocateBase(gameState);
+    if (res.ok) {
+      uiState.statusMsg = 'ทุบหม้อข้าวย้ายฐานสำเร็จ! รีเซ็ต Heat เหลือ 15% แล้ว';
+      uiState.statusError = false;
+      commitState(res.state);
+    } else {
+      uiState.statusMsg = 'เงินเทาไม่พอย้ายฐาน!';
+      uiState.statusError = true;
+      render();
+    }
+    return;
+  }
+
+  if (action === 'upgrade-room') {
+    const res = upgradeRoom(gameState, btn.dataset.roomKey);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'demolish-room') {
+    const res = demolishRoom(gameState, btn.dataset.roomKey);
+    if (res.ok) {
+      if (uiState.modal === 'room') {
+        uiState.modal = null;
+        uiState.selectedRoomKey = null;
+      } else {
+        uiState.statusMsg = `ยุบห้องคืนทุน 50% (+${res.refund.toLocaleString('en-US')} เทา)`;
+        uiState.statusError = false;
+      }
+      commitState(res.state);
+    }
+    return;
+  }
+
+  if (action === 'adj-launder') {
+    const key = btn.dataset.roomKey;
+    const delta = Number(btn.dataset.delta || 0);
+    const cur = gameState.rooms[key]?.launderTarget || 0;
+    const res = setLaunderTarget(gameState, key, Math.max(0, cur + delta));
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'set-launder-cap') {
+    const key = btn.dataset.roomKey;
+    const cap = getRoomCleanCap(gameState, key);
+    const res = setLaunderTarget(gameState, key, cap);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'set-room-script') {
+    const res = setRoomScript(gameState, btn.dataset.roomKey, btn.dataset.scriptId);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'shredder-burn') {
+    const res = useShredderBurn(gameState);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'hire-staff') {
+    const res = hireStaff(gameState, { skill: 1 });
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'assign-staff') {
+    const res = assignStaff(gameState, btn.dataset.staffId, btn.dataset.roomKey);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'ask-fire-staff') {
+    uiState.confirmFireStaffId = btn.dataset.staffId;
+    render();
+    return;
+  }
+
+  if (action === 'cancel-fire-staff') {
+    uiState.confirmFireStaffId = null;
+    render();
+    return;
+  }
+
+  if (action === 'confirm-fire-staff') {
+    const payHushMoney = btn.dataset.hush === '1';
+    const res = investigateStaff(gameState, btn.dataset.staffId, { payHushMoney });
+    uiState.confirmFireStaffId = null;
+    if (res.ok) {
+      if (res.caught) {
+        uiState.statusMsg = res.paidHush
+          ? 'จับหนอนบ่อนไส้ได้! จ่ายค่าปิดปากเรียบร้อย (Heat -15)'
+          : 'จับหนอนบ่อนไส้ได้! แต่ไม่ได้จ่ายค่าปิดปากเลยโดนแฉกลับ (+10 Heat)';
+        uiState.statusError = !res.paidHush;
+      } else {
+        uiState.statusMsg = 'ไล่ออกผิดคน! พนักงานคนนี้ไม่ใช่หนอน (ขวัญทีม -20)';
+        uiState.statusError = true;
+      }
+      commitState(res.state);
+    }
+    return;
+  }
+
+  if (action === 'sabotage-rival') {
+    const res = sabotageRival(gameState, btn.dataset.rivalId, btn.dataset.sabotage);
+    if (res.ok) {
+      const msgMap = {
+        tip_police: 'ส่งเบาะแสสำเร็จ! ตำรวจลงแก๊งคู่แข่งพักงาน 4 สัปดาห์',
+        bot_spam: 'ยิงบอตป่วนสำเร็จ! ลดพลังคู่แข่งและเก็บตกเงินเทา +6,000',
+        poach_staff: `ซื้อตัวลูกน้อง Lv.2 (${res.staff?.name || 'คนใหม่'}) เข้าทีมแล้ว!`
+      };
+      uiState.statusMsg = msgMap[res.actionId] || 'ปฏิบัติการสำเร็จ!';
+      uiState.statusError = false;
+      commitState(res.state);
+    }
+    return;
+  }
+
+  if (action === 'buy-resource') {
+    const res = buyResource(gameState, btn.dataset.resource, 1);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'take-loan') {
+    const res = takeLoan(gameState);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'repay-debt') {
+    const res = repayDebt(gameState, 30_000);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'toggle-overdrive') {
+    const res = toggleOverdrive(gameState);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'unlock-script') {
+    const res = unlockScript(gameState, btn.dataset.scriptId);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'craft-script') {
+    const res = startRdCraft(gameState, btn.dataset.scriptId);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'buy-connection') {
+    const res = buyConnection(gameState, btn.dataset.conn);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'page-admin-spin') {
+    const res = usePageAdminSpin(gameState);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'resolve-raid') {
+    const res = resolveRaid(gameState, btn.dataset.choice);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'resolve-event') {
+    const res = resolveEvent(gameState, Number(btn.dataset.choiceIndex));
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'retire-now') {
+    const res = retireNow(gameState);
+    if (res.ok) commitState(res.state);
+    return;
+  }
+
+  if (action === 'export-save') {
+    uiState.exportCode = exportSaveCode(gameState);
+    uiState.statusMsg = 'สร้างรหัสย้ายเครื่องแล้ว คัดลอกเก็บไว้ได้เลย';
+    uiState.statusError = false;
+    render();
+    return;
+  }
+
+  if (action === 'import-save') {
+    const box = document.getElementById('save-code-box');
+    const res = importSaveCode(box ? box.value : '');
+    if (res.ok) {
+      uiState.exportCode = '';
+      uiState.statusMsg = 'นำเข้าเซฟสำเร็จ!';
+      uiState.statusError = false;
+      commitState(res.state);
+    } else {
+      uiState.statusMsg = res.error;
+      uiState.statusError = true;
+      render();
+    }
+    return;
+  }
+
+  if (action === 'toggle-sfx') {
+    uiState.audioPrefs = audioCtrl.toggleSfx();
+    render();
+    return;
+  }
+
+  if (action === 'toggle-bgm') {
+    uiState.audioPrefs = audioCtrl.toggleBgm();
+    render();
+    return;
+  }
+
+  if (action === 'redeem-code') {
+    const input = document.getElementById('promo-code-input');
+    const code = input ? input.value : uiState.promoCodeDraft;
+    const res = redeemPromoCode(gameState, code, { hostname: window.location.hostname });
+    uiState.statusMsg = res.message;
+    uiState.statusError = !res.ok;
+    if (res.ok) {
+      uiState.promoCodeDraft = '';
+      audioCtrl.playSfx('unlock');
+      commitState(res.state);
+    } else {
+      audioCtrl.playSfx('warn');
+      render();
+    }
+    return;
+  }
+
+  if (action === 'copy-game-url') {
+    const url = window.location.href.split('?')[0];
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    uiState.statusMsg = 'คัดลอกลิงก์เกมแล้ว! นำไปวางใน Safari หรือ Chrome ได้เลย';
+    uiState.statusError = false;
+    render();
+    return;
+  }
+
+  if (action === 'dismiss-inapp') {
+    uiState.modal = null;
+    uiState.statusMsg = '';
+    render();
+    return;
+  }
+
+  if (action === 'reset-game') {
+    clearLocalSave();
+    uiState.hasSavedGame = false;
+    uiState.modal = null;
+    uiState.monthlyReport = null;
+    uiState.screen = 'start';
+    render();
+  }
+});
+
+// Main Auto-Tick animation loop
+let lastFrameTs = performance.now();
+function loop(now) {
+  const dt = now - lastFrameTs;
+  lastFrameTs = now;
+
+  syncPauseFlags();
+  const ticks = timeCtrl.advance(dt);
+  if (ticks > 0) {
+    const prevTier2 = isTier2Unlocked(gameState);
+    const prevTier3 = isTier3Unlocked(gameState);
+    const prevAlert = gameState.raidAlertWeeks || 0;
+    const { state: next, report } = tickWeek(gameState);
+    gameState = next;
+    if (report.raidTriggered) {
+      audioCtrl.playSfx('raid');
+    } else if (gameState.raidAlertWeeks > 0 && prevAlert === 0) {
+      audioCtrl.playSfx('warn');
+    } else if (report.laundered > 0 || report.dirtyEarned > 0) {
+      audioCtrl.playSfx('cash');
+    }
+    if (!gameState.ending) {
+      if (!prevTier2 && isTier2Unlocked(gameState)) {
+        uiState.unlockNotice = makeUnlockNotice(2);
+        audioCtrl.playSfx('unlock');
+      } else if (!prevTier3 && isTier3Unlocked(gameState)) {
+        uiState.unlockNotice = makeUnlockNotice(3);
+        audioCtrl.playSfx('unlock');
+      }
+      if (report.monthlySummary) {
+        uiState.monthlyReport = { ...report.monthlySummary, week: report.week };
+      }
+    }
+    writeLocalSave(gameState);
+    uiState.hasSavedGame = true;
+    render();
+  } else if (uiState.screen === 'play') {
+    const fill = document.getElementById('speed-progress-fill');
+    if (fill) {
+      fill.style.width = `${Math.round(timeCtrl.getProgress() * 100)}%`;
+    }
+  }
+
+  requestAnimationFrame(loop);
+}
+
+render();
+requestAnimationFrame(loop);
