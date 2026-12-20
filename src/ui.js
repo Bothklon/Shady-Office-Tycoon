@@ -24,6 +24,7 @@ import {
   getEffectiveHushCost,
   getUnlockedFeatures,
   computeNotificationBadges,
+  getEventChoiceAvailability,
   isPaydayWeek
 } from './engine.js';
 import {
@@ -1249,6 +1250,7 @@ function renderModal(state, uiState, unlocked, badges) {
       `;
     }
 
+    const availability = getEventChoiceAvailability(state, ev);
     return `
       <div class="modal-backdrop">
         <div class="modal-card">
@@ -1257,14 +1259,25 @@ function renderModal(state, uiState, unlocked, badges) {
           </div>
           <div class="modal-body">
             <p style="margin:0;">${escapeHtml(ev.text)}</p>
+            <div class="section-box num">
+              <div class="row-between"><span>เงินเทาที่มี</span><strong>${fmtFull(state.dirtyCash)} เทา</strong></div>
+            </div>
             ${(ev.choices || [])
-              .map(
-                (c, i) => `
-              <button type="button" class="btn btn-block" data-action="resolve-event" data-choice-index="${i}">
-                ${escapeHtml(c.label)}
+              .map((c, i) => {
+                const avail = availability[i] || { selectable: true, fallback: false, reason: null };
+                const statusSuffix = !avail.selectable
+                  ? avail.reason === 'INSUFFICIENT_SIMS_AND_DIRTY_CASH'
+                    ? ' · (ซิมผีและเงินเทาไม่พอ)'
+                    : ' · (เงินเทาไม่พอ)'
+                  : avail.fallback
+                    ? ' · (จ่ายเท่าที่มี)'
+                    : '';
+                return `
+              <button type="button" class="btn btn-block" data-action="resolve-event" data-choice-index="${i}" ${!avail.selectable ? 'disabled' : ''}>
+                ${escapeHtml(c.label)}${statusSuffix}
               </button>
-            `
-              )
+            `;
+              })
               .join('')}
           </div>
         </div>

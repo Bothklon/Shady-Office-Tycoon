@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { createTimeController, TICK_DURATION_MS } from '../src/time.js';
 import { exportSaveCode, importSaveCode } from '../src/save.js';
-import { ROOMS } from '../src/data.js';
+import { ROOMS, EVENTS_POOL } from '../src/data.js';
 import {
   renderBuildingCrownSvg,
   renderRoomSceneSvg,
@@ -47,6 +47,9 @@ import {
   repayDebt,
   resolveRaid,
   resolveEvent,
+  isEventEligible,
+  pickRandomEvent,
+  getEventChoiceAvailability,
   retireNow,
   tickWeek
 } from '../src/engine.js';
@@ -620,4 +623,138 @@ test('Phase 5 Promo Codes: FNV-1a verification, duplicate guard, Soft Domain Loc
   assert.equal(detectInAppBrowser('Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36').isInApp, true);
   assert.equal(detectInAppBrowser('Mozilla/5.0 TikTok/33.0.0').isInApp, true);
   assert.equal(detectInAppBrowser('Mozilla/5.0 Safari/604.1').isInApp, false);
+});
+
+test('v1.4 Event Pool: 16 satirical events, conditional filtering (minTier/minHeat), and Anti-Repeat Queue (last 5)', () => {
+  // 16 total events (4 original + 12 new), unique IDs
+  assert.equal(EVENTS_POOL.length, 16);
+  const uniqueIds = new Set(EVENTS_POOL.map((e) => e.id));
+  assert.equal(uniqueIds.size, 16);
+
+  // Conditional filtering: 4 special events require tier >= 2 OR heat >= 40
+  const lowState = createInitialState();
+  lowState.buildingTier = 1;
+  lowState.heat = 20;
+  const eligibleLow = EVENTS_POOL.filter((ev) => isEventEligible(lowState, ev));
+  assert.equal(eligibleLow.length, 12);
+
+  // Unlocked when tier >= 2 (even with heat < 40)
+  const tier2State = createInitialState();
+  tier2State.buildingTier = 2;
+  tier2State.heat = 10;
+  assert.equal(EVENTS_POOL.filter((ev) => isEventEligible(tier2State, ev)).length, 16);
+
+  // Unlocked when heat >= 40 (even at tier 1)
+  const highHeatState = createInitialState();
+  highHeatState.buildingTier = 1;
+  highHeatState.heat = 40;
+  assert.equal(EVENTS_POOL.filter((ev) => isEventEligible(highHeatState, ev)).length, 16);
+
+  // Anti-Repeat Queue: never picks any event in recentEvents (last 5)
+  const simState = createInitialState();
+  simState.buildingTier = 2;
+  simState.heat = 50;
+  let seed = 1;
+  const detRng = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < 40; i += 1) {
+    const picked = pickRandomEvent(simState, detRng);
+    assert.ok(picked);
+    assert.equal(
+      simState.recentEvents.includes(picked.id),
+      false,
+      `Event ${picked.id} repeated while still in recentEvents`
+    );
+    simState.recentEvents = [...simState.recentEvents, picked.id].slice(-5);
+    assert.ok(simState.recentEvents.length <= 5);
+  }
+
+  // tickWeek records triggered event into recentEvents (max 5) and migrateState handles old saves safely
+  const migratedOld = migrateState({ week: 10, dirtyCash: 10_000 });
+  assert.deepEqual(migratedOld.recentEvents, []);
+
+  let tickState = createInitialState();
+  tickState.week = 2; // non-payday
+  const ticked = tickWeek(tickState, () => 0.01);
+  assert.ok(ticked.state.pendingEvent);
+  assert.equal(ticked.state.recentEvents.length, 1);
+  assert.equal(ticked.state.recentEvents[0], ticked.state.pendingEvent.id);
+});
+
+test('v1.4 Event Resolution: unaffordable dirtyCash guard, anti-softlock fallback, SIM/cash choice, and 50% gamble', () => {
+  // Unaffordable choice 0 is blocked when choice 1 is free
+  const evMeter = EVENTS_POOL.find((e) => e.id === 'ev_electric_meter');
+  let state = createInitialState();
+  state.dirtyCash = 1_000;
+  state.pendingEvent = evMeter;
+  const availMeter = getEventChoiceAvailability(state, evMeter);
+  assert.equal(availMeter[0].selectable, false);
+  assert.equal(availMeter[1].selectable, true);
+  const blocked = resolveEvent(state, 0);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.error, 'INSUFFICIENT_DIRTY_CASH');
+  const fallbackFree = resolveEvent(state, 1);
+  assert.equal(fallbackFree.ok, true);
+  assert.equal(fallbackFree.state.pendingEvent, null);
+
+  // Anti-softlock: when all choices cost dirtyCash (ev_hia_tom_lunch) and player has 0 dirtyCash, cheapest stays selectable
+  const evLunch = EVENTS_POOL.find((e) => e.id === 'ev_hia_tom_lunch');
+  let brokeState = createInitialState();
+  brokeState.dirtyCash = 0;
+  brokeState.pendingEvent = evLunch;
+  const availLunch = getEventChoiceAvailability(brokeState, evLunch);
+  assert.equal(availLunch[0].selectable, false);
+  assert.equal(availLunch[1].selectable, true);
+  assert.equal(availLunch[1].fallback, true);
+  const lunchRes = resolveEvent(brokeState, 1);
+  assert.equal(lunchRes.ok, true);
+  assert.equal(lunchRes.state.dirtyCash, 0);
+  assert.equal(lunchRes.state.pendingEvent, null);
+
+  // ev_social_detective: prefers -20 sims, falls back to -6,000 dirtyCash
+  const evDet = EVENTS_POOL.find((e) => e.id === 'ev_social_detective');
+  let detSimState = createInitialState();
+  detSimState.resources.sims = 30;
+  detSimState.dirtyCash = 10_000;
+  detSimState.heat = 50;
+  detSimState.pendingEvent = evDet;
+  const paidSims = resolveEvent(detSimState, 0);
+  assert.equal(paidSims.ok, true);
+  assert.equal(paidSims.outcome, 'paid_sims');
+  assert.equal(paidSims.state.resources.sims, 10);
+  assert.equal(paidSims.state.dirtyCash, 10_000);
+  assert.equal(paidSims.state.heat, 42);
+
+  let detCashState = createInitialState();
+  detCashState.resources.sims = 5;
+  detCashState.dirtyCash = 10_000;
+  detCashState.heat = 50;
+  detCashState.pendingEvent = evDet;
+  const paidCash = resolveEvent(detCashState, 0);
+  assert.equal(paidCash.ok, true);
+  assert.equal(paidCash.outcome, 'paid_dirty_cash');
+  assert.equal(paidCash.state.resources.sims, 5);
+  assert.equal(paidCash.state.dirtyCash, 4_000);
+  assert.equal(paidCash.state.heat, 42);
+
+  // ev_bank_mule_check: 50% gamble (fail -1 mule / win +5,000 dirtyCash)
+  const evBank = EVENTS_POOL.find((e) => e.id === 'ev_bank_mule_check');
+  let bankState = createInitialState();
+  bankState.resources.mules = 3;
+  bankState.dirtyCash = 10_000;
+  bankState.pendingEvent = evBank;
+
+  const gambleFail = resolveEvent(bankState, 1, () => 0.1);
+  assert.equal(gambleFail.ok, true);
+  assert.equal(gambleFail.outcome, 'gamble_fail');
+  assert.equal(gambleFail.state.resources.mules, 2);
+  assert.equal(gambleFail.state.dirtyCash, 10_000);
+
+  const gambleWin = resolveEvent(bankState, 1, () => 0.9);
+  assert.equal(gambleWin.ok, true);
+  assert.equal(gambleWin.outcome, 'gamble_win');
+  assert.equal(gambleWin.state.resources.mules, 3);
+  assert.equal(gambleWin.state.dirtyCash, 15_000);
 });

@@ -84,6 +84,7 @@ export const INITIAL_STATE = {
   // News & Events
   activeNews: null,
   pendingEvent: null,
+  recentEvents: [],
   raidAlertWeeks: 0,
 
   // Stats & Codex
@@ -251,6 +252,9 @@ export function migrateState(raw) {
 
   state.activeNews = raw.activeNews && typeof raw.activeNews === 'object' ? clone(raw.activeNews) : null;
   state.pendingEvent = raw.pendingEvent && typeof raw.pendingEvent === 'object' ? clone(raw.pendingEvent) : null;
+  state.recentEvents = Array.isArray(raw.recentEvents)
+    ? raw.recentEvents.filter((id) => typeof id === 'string' && id.length > 0).slice(-5)
+    : [];
   state.raidAlertWeeks = Math.max(0, Math.round(safeNum(raw.raidAlertWeeks, 0)));
 
   state.stats = {
@@ -947,8 +951,91 @@ export function resolveRaid(state, choice) {
   return { ok: false, error: 'INVALID_CHOICE', state };
 }
 
+const RECENT_EVENTS_LIMIT = 5;
+
+/** Check whether a satirical event is eligible for the current buildingTier / heat */
+export function isEventEligible(state, ev) {
+  if (!ev) return false;
+  const hasTier = Number.isFinite(ev.minTier);
+  const hasHeat = Number.isFinite(ev.minHeat);
+  if (!hasTier && !hasHeat) return true;
+  const tierOk = hasTier ? state.buildingTier >= ev.minTier : false;
+  const heatOk = hasHeat ? state.heat >= ev.minHeat : false;
+  if (hasTier && hasHeat) {
+    return ev.conditionMode === 'and' ? tierOk && heatOk : tierOk || heatOk;
+  }
+  return hasTier ? tierOk : heatOk;
+}
+
+/** Pick an eligible random event while avoiding the last 5 recentEvents */
+export function pickRandomEvent(state, rng = Math.random) {
+  const eligible = EVENTS_POOL.filter((ev) => isEventEligible(state, ev));
+  const pool = eligible.length > 0 ? eligible : EVENTS_POOL;
+  const recent = Array.isArray(state.recentEvents) ? state.recentEvents.slice(-RECENT_EVENTS_LIMIT) : [];
+  const nonRecent = pool.filter((ev) => !recent.includes(ev.id));
+  const candidates = nonRecent.length > 0 ? nonRecent : pool;
+  if (candidates.length === 0) return null;
+  const idx = Math.min(candidates.length - 1, Math.max(0, Math.floor(rng() * candidates.length)));
+  return candidates[idx];
+}
+
+/** Check if player can afford a single event choice */
+export function canAffordEventChoice(state, choice) {
+  if (!choice) return false;
+  if (choice.simsCost > 0) {
+    const hasSims = (state.resources?.sims || 0) >= choice.simsCost;
+    if (hasSims) return true;
+    if (choice.fallbackDirtyCash < 0) {
+      return state.dirtyCash >= -choice.fallbackDirtyCash;
+    }
+    return false;
+  }
+  if (choice.dirtyCash < 0) {
+    return state.dirtyCash >= -choice.dirtyCash;
+  }
+  return true;
+}
+
+/**
+ * Compute per-choice availability for a satirical event.
+ * Guarantees anti-softlock: if no choice is strictly affordable, the cheapest choice stays selectable.
+ */
+export function getEventChoiceAvailability(state, ev) {
+  const choices = ev?.choices || [];
+  const items = choices.map((choice) => {
+    const affordable = canAffordEventChoice(state, choice);
+    let reason = null;
+    if (!affordable) {
+      reason = choice.simsCost > 0 ? 'INSUFFICIENT_SIMS_AND_DIRTY_CASH' : 'INSUFFICIENT_DIRTY_CASH';
+    }
+    return { affordable, selectable: affordable, fallback: false, reason };
+  });
+
+  if (items.length > 0 && !items.some((item) => item.selectable)) {
+    let cheapestIdx = 0;
+    let cheapestCost = Infinity;
+    for (let i = 0; i < choices.length; i += 1) {
+      const c = choices[i];
+      const cost =
+        c.simsCost > 0
+          ? Math.abs(c.fallbackDirtyCash || 0)
+          : c.dirtyCash < 0
+            ? -c.dirtyCash
+            : 0;
+      if (cost < cheapestCost) {
+        cheapestCost = cost;
+        cheapestIdx = i;
+      }
+    }
+    items[cheapestIdx].selectable = true;
+    items[cheapestIdx].fallback = true;
+  }
+
+  return items;
+}
+
 /** Resolve a pending satirical event */
-export function resolveEvent(state, choiceIndex) {
+export function resolveEvent(state, choiceIndex, rng = Math.random) {
   const ev = state.pendingEvent;
   if (!ev) return { ok: false, error: 'NO_PENDING_EVENT', state };
   if (ev.type === 'police_raid') {
@@ -959,14 +1046,48 @@ export function resolveEvent(state, choiceIndex) {
   const choice = ev.choices?.[choiceIndex];
   if (!choice) return { ok: false, error: 'INVALID_CHOICE', state };
 
+  const availability = getEventChoiceAvailability(state, ev);
+  if (!availability[choiceIndex]?.selectable) {
+    return { ok: false, error: availability[choiceIndex]?.reason || 'INSUFFICIENT_DIRTY_CASH', state };
+  }
+
   const next = clone(state);
+  let outcome = null;
+
+  if (choice.simsCost > 0) {
+    if (next.resources.sims >= choice.simsCost) {
+      next.resources.sims = Math.max(0, next.resources.sims - choice.simsCost);
+      outcome = 'paid_sims';
+    } else if (choice.fallbackDirtyCash < 0) {
+      next.dirtyCash = Math.max(0, next.dirtyCash + choice.fallbackDirtyCash);
+      outcome = 'paid_dirty_cash';
+    }
+  }
+
   if (choice.dirtyCash) {
     next.dirtyCash = Math.max(0, next.dirtyCash + choice.dirtyCash);
+    if (choice.dirtyCash > 0) {
+      next.stats.totalDirtyEarned += choice.dirtyCash;
+    }
   }
   if (choice.cleanCash) {
     next.cleanCash = Math.max(0, next.cleanCash + choice.cleanCash);
     if (choice.cleanCash > 0) {
       next.stats.totalCleanFromFront += choice.cleanCash;
+    }
+  }
+  if (choice.gamble) {
+    if (rng() < choice.gamble.chance) {
+      if (choice.gamble.failMules) {
+        next.resources.mules = Math.max(0, next.resources.mules + choice.gamble.failMules);
+      }
+      outcome = 'gamble_fail';
+    } else {
+      if (choice.gamble.winDirtyCash) {
+        next.dirtyCash = Math.max(0, next.dirtyCash + choice.gamble.winDirtyCash);
+        next.stats.totalDirtyEarned += choice.gamble.winDirtyCash;
+      }
+      outcome = 'gamble_win';
     }
   }
   if (choice.heat) {
@@ -990,7 +1111,7 @@ export function resolveEvent(state, choiceIndex) {
   }
 
   next.pendingEvent = null;
-  return { ok: true, state: next };
+  return { ok: true, outcome, state: next };
 }
 
 /** Retire early once cleanCash >= 5,000,000 (Ending A or Ending C) */
@@ -1374,8 +1495,12 @@ export function tickWeek(state, rng = Math.random) {
     next.raidAlertWeeks = 0;
     // Occasional satirical random event (if not payday and no raid)
     if (!payday && rng() < 0.08) {
-      const ev = EVENTS_POOL[Math.floor(rng() * EVENTS_POOL.length)];
-      next.pendingEvent = clone(ev);
+      const ev = pickRandomEvent(next, rng);
+      if (ev) {
+        next.pendingEvent = clone(ev);
+        const recent = Array.isArray(next.recentEvents) ? next.recentEvents : [];
+        next.recentEvents = [...recent, ev.id].slice(-RECENT_EVENTS_LIMIT);
+      }
     }
   }
 

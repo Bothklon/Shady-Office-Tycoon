@@ -82,9 +82,15 @@ function runBotStep(state, rng, aggression) {
     }
     // Regular satirical event: pick safer choice 0 if affordable, else choice 1
     const c0 = s.pendingEvent.choices?.[0];
-    const needCash = c0?.dirtyCash < 0 ? -c0.dirtyCash : 0;
+    const needCash =
+      c0?.dirtyCash < 0
+        ? -c0.dirtyCash
+        : c0?.simsCost > 0 && s.resources.sims < c0.simsCost
+          ? Math.abs(c0.fallbackDirtyCash || 0)
+          : 0;
     const choiceIdx = s.dirtyCash >= needCash + 5_000 ? 0 : 1;
-    return resolveEvent(s, choiceIdx).state;
+    const res = resolveEvent(s, choiceIdx, rng);
+    return res.ok ? res.state : resolveEvent(s, 1, rng).state;
   }
 
   // 2. Retire as soon as 5,000,000 cleanCash is reached
