@@ -625,32 +625,32 @@ test('Phase 5 Promo Codes: FNV-1a verification, duplicate guard, Soft Domain Loc
   assert.equal(detectInAppBrowser('Mozilla/5.0 Safari/604.1').isInApp, false);
 });
 
-test('v1.4 Event Pool: 16 satirical events, conditional filtering (minTier/minHeat), and Anti-Repeat Queue (last 5)', () => {
-  // 16 total events (4 original + 12 new), unique IDs
-  assert.equal(EVENTS_POOL.length, 16);
+test('v1.4 Event Pool: 30 satirical events, conditional filtering (minTier/minHeat), and Anti-Repeat Queue (last 10)', () => {
+  // 30 total events (4 original + 17 Tier 1+ + 9 conditional special), unique IDs
+  assert.equal(EVENTS_POOL.length, 30);
   const uniqueIds = new Set(EVENTS_POOL.map((e) => e.id));
-  assert.equal(uniqueIds.size, 16);
+  assert.equal(uniqueIds.size, 30);
 
-  // Conditional filtering: 4 special events require tier >= 2 OR heat >= 40
+  // Conditional filtering: 9 special events require tier >= 2 OR heat >= 40
   const lowState = createInitialState();
   lowState.buildingTier = 1;
   lowState.heat = 20;
   const eligibleLow = EVENTS_POOL.filter((ev) => isEventEligible(lowState, ev));
-  assert.equal(eligibleLow.length, 12);
+  assert.equal(eligibleLow.length, 21);
 
   // Unlocked when tier >= 2 (even with heat < 40)
   const tier2State = createInitialState();
   tier2State.buildingTier = 2;
   tier2State.heat = 10;
-  assert.equal(EVENTS_POOL.filter((ev) => isEventEligible(tier2State, ev)).length, 16);
+  assert.equal(EVENTS_POOL.filter((ev) => isEventEligible(tier2State, ev)).length, 30);
 
   // Unlocked when heat >= 40 (even at tier 1)
   const highHeatState = createInitialState();
   highHeatState.buildingTier = 1;
   highHeatState.heat = 40;
-  assert.equal(EVENTS_POOL.filter((ev) => isEventEligible(highHeatState, ev)).length, 16);
+  assert.equal(EVENTS_POOL.filter((ev) => isEventEligible(highHeatState, ev)).length, 30);
 
-  // Anti-Repeat Queue: never picks any event in recentEvents (last 5)
+  // Anti-Repeat Queue: never picks any event in recentEvents (last 10)
   const simState = createInitialState();
   simState.buildingTier = 2;
   simState.heat = 50;
@@ -659,7 +659,7 @@ test('v1.4 Event Pool: 16 satirical events, conditional filtering (minTier/minHe
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 60; i += 1) {
     const picked = pickRandomEvent(simState, detRng);
     assert.ok(picked);
     assert.equal(
@@ -667,11 +667,11 @@ test('v1.4 Event Pool: 16 satirical events, conditional filtering (minTier/minHe
       false,
       `Event ${picked.id} repeated while still in recentEvents`
     );
-    simState.recentEvents = [...simState.recentEvents, picked.id].slice(-5);
-    assert.ok(simState.recentEvents.length <= 5);
+    simState.recentEvents = [...simState.recentEvents, picked.id].slice(-10);
+    assert.ok(simState.recentEvents.length <= 10);
   }
 
-  // tickWeek records triggered event into recentEvents (max 5) and migrateState handles old saves safely
+  // tickWeek records triggered event into recentEvents (max 10) and migrateState handles old saves safely
   const migratedOld = migrateState({ week: 10, dirtyCash: 10_000 });
   assert.deepEqual(migratedOld.recentEvents, []);
 
@@ -757,4 +757,38 @@ test('v1.4 Event Resolution: unaffordable dirtyCash guard, anti-softlock fallbac
   assert.equal(gambleWin.outcome, 'gamble_win');
   assert.equal(gambleWin.state.resources.mules, 3);
   assert.equal(gambleWin.state.dirtyCash, 15_000);
+
+  // ev_called_real_cop: 50% gamble heat (-2 win / +10 fail)
+  const evCop = EVENTS_POOL.find((e) => e.id === 'ev_called_real_cop');
+  let copState = createInitialState();
+  copState.heat = 20;
+  copState.pendingEvent = evCop;
+  const copFail = resolveEvent(copState, 1, () => 0.1);
+  assert.equal(copFail.ok, true);
+  assert.equal(copFail.outcome, 'gamble_fail');
+  assert.equal(copFail.state.heat, 30);
+  const copWin = resolveEvent(copState, 1, () => 0.9);
+  assert.equal(copWin.ok, true);
+  assert.equal(copWin.outcome, 'gamble_win');
+  assert.equal(copWin.state.heat, 18);
+
+  // ev_vip_leads_sale (+80 leads) & ev_mule_rent_hike (-1 mule clamped >= 0)
+  const evLeads = EVENTS_POOL.find((e) => e.id === 'ev_vip_leads_sale');
+  let leadsState = createInitialState();
+  leadsState.dirtyCash = 20_000;
+  leadsState.resources.leads = 10;
+  leadsState.pendingEvent = evLeads;
+  const boughtLeads = resolveEvent(leadsState, 0);
+  assert.equal(boughtLeads.ok, true);
+  assert.equal(boughtLeads.state.resources.leads, 90);
+  assert.equal(boughtLeads.state.dirtyCash, 12_000);
+
+  const evMule = EVENTS_POOL.find((e) => e.id === 'ev_mule_rent_hike');
+  let muleState = createInitialState();
+  muleState.resources.mules = 0;
+  muleState.pendingEvent = evMule;
+  const droppedMule = resolveEvent(muleState, 1);
+  assert.equal(droppedMule.ok, true);
+  assert.equal(droppedMule.state.resources.mules, 0);
+  assert.equal(droppedMule.state.heat, 6);
 });

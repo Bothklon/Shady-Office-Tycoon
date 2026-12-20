@@ -702,7 +702,185 @@ export const EVENTS_POOL = [
       }
     ]
   },
-  // --- v1.4 Conditional Special Events (4 new: tier >= 2 OR heat >= 40) ---
+  // --- v1.4 Mega Event Pack Tier 1+ Satirical Events (9 new; total 17 Tier 1+) ---
+  {
+    id: 'ev_auntie_steal_power',
+    title: 'ป้าข้างตึกแอบมาต่อไฟหลวงใช้!',
+    text: 'สายไฟดำเส้นเบ้อเริ่มพาดข้ามกำแพงจากห้องข้างๆ มาเสียบปลั๊กหลังร้านเราหน้าตาเฉย!',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'ปล่อยใช้แลกความเงียบ (-2,000 เทา, ความเสี่ยง -3)',
+        dirtyCash: -2_000,
+        heat: -3
+      },
+      {
+        label: 'ดึงปลั๊กด่ากลับ (ความเสี่ยง +4, ขวัญ +3)',
+        dirtyCash: 0,
+        heat: 4,
+        morale: 3
+      }
+    ]
+  },
+  {
+    id: 'ev_tv_scoop',
+    title: "รายการทีวีขอถ่ายสกู๊ป 'ธุรกิจสู้ชีวิต'!",
+    text: 'ทีมข่าวเห็นร้านซักรีดเปิดไฟทั้งคืน เลยขอสัมภาษณ์เป็นตัวอย่างธุรกิจ SME ขยันขันแข็ง',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'ออกกล้องสร้างภาพ (+8,000 บาท, ความเสี่ยง -4)',
+        cleanCash: 8_000,
+        heat: -4
+      },
+      {
+        label: 'ปฏิเสธเนียนๆ (ความเสี่ยง +2, ขวัญ -2)',
+        dirtyCash: 0,
+        heat: 2,
+        morale: -2
+      }
+    ]
+  },
+  {
+    id: 'ev_city_inspectors',
+    title: 'เทศกิจแวะมาตรวจทางเท้าหน้าตึก!',
+    text: 'รถเทศกิจชะลอจอดหน้าป้ายร้านบังหน้า พร้อมหยิบใบสั่งขึ้นมาขยับข้อมือรอแล้ว',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'ยัดค่าปรับด่วน (-3,000 เทา, ความเสี่ยง -2)',
+        dirtyCash: -3_000,
+        heat: -2
+      },
+      {
+        label: 'รีบยกป้ายหลบเข้าตึก (ขวัญ -3)',
+        dirtyCash: 0,
+        morale: -3
+      }
+    ]
+  },
+  {
+    id: 'ev_lost_wallet',
+    title: 'ลูกค้าหน้าร้านลืมกระเป๋าตังค์ไว้!',
+    text: 'ลูกค้าที่แวะมาซักผ้าเดินออกไปลืมกระเป๋าตังค์ตุงๆ ทิ้งไว้บนเครื่องซักผ้าตัวริม',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'วิ่งเอาไปคืนเจ้าของ (ความเสี่ยง -5, ขวัญ +5)',
+        dirtyCash: 0,
+        heat: -5,
+        morale: 5
+      },
+      {
+        label: 'เก็บเงียบเข้ากระเป๋า (+5,000 เทา, ความเสี่ยง +4, ขวัญ -4)',
+        dirtyCash: 5_000,
+        heat: 4,
+        morale: -4
+      }
+    ]
+  },
+  {
+    id: 'ev_called_real_cop',
+    title: 'ลูกน้องเผลอโทรไปหาตำรวจจริง!',
+    text: 'ปลายสายรับแล้วพูดเสียงเข้มว่า "สวัสดีครับ สน.ครับ" ลูกน้องช็อกจนทำปากกากระเด็น!',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'หักซิมทิ้งด่วน (-10 ซิมผี หรือ -3,000 เทา, ความเสี่ยง +3)',
+        simsCost: 10,
+        fallbackDirtyCash: -3_000,
+        heat: 3
+      },
+      {
+        label: 'แถเป็นขายประกัน (50% ความเสี่ยง -2, 50% ความเสี่ยง +10)',
+        dirtyCash: 0,
+        gamble: {
+          chance: 0.5,
+          failHeat: 10,
+          winHeat: -2
+        }
+      }
+    ]
+  },
+  {
+    id: 'ev_ac_leak',
+    title: 'แอร์ชั้น 2 น้ำหยดใส่คอมพัง!',
+    text: 'น้ำแอร์หยดลงเคสคอมดัง "ฟู่" ควันขึ้นฉุย ทั้งชั้นร้อนเหมือนเตาอบแถมเครื่องค้างไปแถบ',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'ซ่อมและซื้อเครื่องใหม่ (-5,500 เทา, ขวัญ +5)',
+        dirtyCash: -5_500,
+        morale: 5
+      },
+      {
+        label: 'เอาถังน้ำรองใช้ต่อ (ขวัญ -7, ภักดี -4)',
+        dirtyCash: 0,
+        morale: -7,
+        loyaltyAll: -4
+      }
+    ]
+  },
+  {
+    id: 'ev_staff_binge_series',
+    title: 'ลูกน้องติดซีรีส์ ไม่ยอมรับสาย!',
+    text: 'เดินขึ้นมาตรวจงานเจอทั้งแถวจ้องจอเปิดซีรีส์ตอนอวสาน โทรศัพท์ดังรัวไม่มีใครเหลียวแล',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'ซื้อขนมมานั่งดูด้วย (-2,500 เทา, ขวัญ +8, ภักดี +6)',
+        dirtyCash: -2_500,
+        morale: 8,
+        loyaltyAll: 6
+      },
+      {
+        label: 'สั่งปิดจอเร่งยอด (+4,000 เทา, ขวัญ -7, ภักดี -5)',
+        dirtyCash: 4_000,
+        morale: -7,
+        loyaltyAll: -5
+      }
+    ]
+  },
+  {
+    id: 'ev_victim_fortune_teller',
+    title: 'เหยื่อดันเป็นหมอดู สวนกลับทักดวงลูกน้อง!',
+    text: 'ยังไม่ทันอ่านจบสคริปต์ ปลายสายดันทักแม่นเป๊ะว่าลูกน้องกำลังมีเคราะห์เรื่องความรักและงาน!',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'พาทีมไปทำบุญสะเดาะเคราะห์ (-3,000 เทา, ขวัญ +9, ความเสี่ยง -2)',
+        dirtyCash: -3_000,
+        morale: 9,
+        heat: -2
+      },
+      {
+        label: 'ไล่กลับไปทำงานต่อ (ขวัญ -6)',
+        dirtyCash: 0,
+        morale: -6
+      }
+    ]
+  },
+  {
+    id: 'ev_lottery_win',
+    title: 'หวยออก! ลูกน้องถูกเลขท้าย 2 ตัวทั้งชั้น',
+    text: 'บ่ายสามครึ่งเสียงกรี๊ดลั่นตึก ลืมอ่านสคริปต์ไปชั่วคราวเพราะทั้งชั้นหุ้นกันซื้อเลขทะเบียนรถบอส!',
+    isVictimScold: false,
+    choices: [
+      {
+        label: 'สั่งหมูกระทะฉลอง (-2,500 เทา, ขวัญ +10, ภักดี +6)',
+        dirtyCash: -2_500,
+        morale: 10,
+        loyaltyAll: 6
+      },
+      {
+        label: 'สั่งเงียบเดี๋ยวข้างตึกสงสัย (ความเสี่ยง -2, ขวัญ -4)',
+        dirtyCash: 0,
+        heat: -2,
+        morale: -4
+      }
+    ]
+  },
+  // --- v1.4 Conditional Special Events (4 earlier + 5 new = 9 total: tier >= 2 OR heat >= 40) ---
   {
     id: 'ev_social_detective',
     title: 'นักสืบโซเชียลแกะรอย IP!',
@@ -788,6 +966,112 @@ export const EVENTS_POOL = [
         dirtyCash: 0,
         heat: 10,
         morale: 3
+      }
+    ]
+  },
+  // --- v1.4 Mega Event Pack Conditional Special Events (5 new) ---
+  {
+    id: 'ev_vip_leads_sale',
+    title: 'พ่อค้าตลาดมืดเลหลังรายชื่อ VIP!',
+    text: 'สายมืดทักแชตมาบอกว่ากำลังเทขายแฟ้มรายชื่อเหยื่อเกรดพรีเมียมราคาเหมา ลดแรงส่งท้ายเดือน',
+    isVictimScold: false,
+    minTier: 2,
+    minHeat: 40,
+    choices: [
+      {
+        label: 'เหมามาทั้งหมด (-8,000 เทา, รายชื่อเหยื่อ +80, ความเสี่ยง +4)',
+        dirtyCash: -8_000,
+        leads: 80,
+        heat: 4
+      },
+      {
+        label: 'ไม่เอา เสี่ยงเกินไป (ความเสี่ยง -2)',
+        dirtyCash: 0,
+        heat: -2
+      }
+    ]
+  },
+  {
+    id: 'ev_rival_spam_attack',
+    title: 'คู่แข่งส่งสแปมยิงถล่มเบอร์ออฟฟิศ!',
+    text: 'มือถือทุกเครื่องในห้องโทรสั่นไม่หยุดจากสายบอตปริศนาของแก๊งคู่แข่ง ทำเอาทำงานไม่ได้เลย',
+    isVictimScold: false,
+    minTier: 2,
+    minHeat: 40,
+    choices: [
+      {
+        label: 'เปลี่ยนซิมผียกแผง (-25 ซิมผี หรือ -6,000 เทา, ขวัญ +4)',
+        simsCost: 25,
+        fallbackDirtyCash: -6_000,
+        morale: 4
+      },
+      {
+        label: 'ทนรับสายไปก่อน (ขวัญ -8, ความเสี่ยง +3)',
+        dirtyCash: 0,
+        morale: -8,
+        heat: 3
+      }
+    ]
+  },
+  {
+    id: 'ev_talkshow_invite',
+    title: 'เพจดังเชิญบอสไปออกรายการโหนกระแส!',
+    text: 'แอดมินเพจใหญ่ส่งข้อความเชิญ "เจ้าของร้านซักรีดปริศนา" ไปนั่งเก้าอี้ไขข้อข้องใจสดๆ หน้าไมค์!',
+    isVictimScold: false,
+    minTier: 2,
+    minHeat: 40,
+    choices: [
+      {
+        label: 'ส่งทนายไปเคลียร์เงียบ (-12,000 เทา, ความเสี่ยง -10)',
+        dirtyCash: -12_000,
+        heat: -10
+      },
+      {
+        label: 'ปิดเครื่องหนีไปก่อน (ความเสี่ยง +9, ขวัญ -4)',
+        dirtyCash: 0,
+        heat: 9,
+        morale: -4
+      }
+    ]
+  },
+  {
+    id: 'ev_mule_rent_hike',
+    title: 'บัญชีม้าขอขึ้นค่าเช่าบัญชี!',
+    text: 'เจ้าของบัญชีม้าโทรมางอแงว่า "ช่วงนี้ข่าวออกบ่อย ถ้าไม่เพิ่มค่าเช่าจะไปปิดบัญชีแล้วนะ"',
+    isVictimScold: false,
+    minTier: 2,
+    minHeat: 40,
+    choices: [
+      {
+        label: 'จ่ายปิดปากตามคำขอ (-7,000 เทา, ความเสี่ยง -4)',
+        dirtyCash: -7_000,
+        heat: -4
+      },
+      {
+        label: 'ตัดหางปล่อยวัด (บัญชีม้า -1, ความเสี่ยง +6)',
+        dirtyCash: 0,
+        mules: -1,
+        heat: 6
+      }
+    ]
+  },
+  {
+    id: 'ev_checkpoint_schedule',
+    title: 'สายข่าวเสนอขายตารางตั้งด่าน!',
+    text: 'สายลับลึกลับยื่นซองสีน้ำตาลเสนอขายตารางเวลาตั้งด่านและการลงตรวจประจำสัปดาห์',
+    isVictimScold: false,
+    minTier: 2,
+    minHeat: 40,
+    choices: [
+      {
+        label: 'ซื้อโพยไว้กันพลาด (-9,000 เทา, ความเสี่ยง -12)',
+        dirtyCash: -9_000,
+        heat: -12
+      },
+      {
+        label: 'ประหยัดงบ วัดดวงเอา (ความเสี่ยง +4)',
+        dirtyCash: 0,
+        heat: 4
       }
     ]
   }

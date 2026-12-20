@@ -253,7 +253,7 @@ export function migrateState(raw) {
   state.activeNews = raw.activeNews && typeof raw.activeNews === 'object' ? clone(raw.activeNews) : null;
   state.pendingEvent = raw.pendingEvent && typeof raw.pendingEvent === 'object' ? clone(raw.pendingEvent) : null;
   state.recentEvents = Array.isArray(raw.recentEvents)
-    ? raw.recentEvents.filter((id) => typeof id === 'string' && id.length > 0).slice(-5)
+    ? raw.recentEvents.filter((id) => typeof id === 'string' && id.length > 0).slice(-RECENT_EVENTS_LIMIT)
     : [];
   state.raidAlertWeeks = Math.max(0, Math.round(safeNum(raw.raidAlertWeeks, 0)));
 
@@ -951,7 +951,7 @@ export function resolveRaid(state, choice) {
   return { ok: false, error: 'INVALID_CHOICE', state };
 }
 
-const RECENT_EVENTS_LIMIT = 5;
+const RECENT_EVENTS_LIMIT = 10;
 
 /** Check whether a satirical event is eligible for the current buildingTier / heat */
 export function isEventEligible(state, ev) {
@@ -967,7 +967,7 @@ export function isEventEligible(state, ev) {
   return hasTier ? tierOk : heatOk;
 }
 
-/** Pick an eligible random event while avoiding the last 5 recentEvents */
+/** Pick an eligible random event while avoiding the last 10 recentEvents */
 export function pickRandomEvent(state, rng = Math.random) {
   const eligible = EVENTS_POOL.filter((ev) => isEventEligible(state, ev));
   const pool = eligible.length > 0 ? eligible : EVENTS_POOL;
@@ -1076,16 +1076,28 @@ export function resolveEvent(state, choiceIndex, rng = Math.random) {
       next.stats.totalCleanFromFront += choice.cleanCash;
     }
   }
+  if (choice.leads) {
+    next.resources.leads = Math.max(0, next.resources.leads + choice.leads);
+  }
+  if (choice.mules) {
+    next.resources.mules = Math.max(0, next.resources.mules + choice.mules);
+  }
   if (choice.gamble) {
     if (rng() < choice.gamble.chance) {
       if (choice.gamble.failMules) {
         next.resources.mules = Math.max(0, next.resources.mules + choice.gamble.failMules);
+      }
+      if (choice.gamble.failHeat) {
+        next.heat = clamp(next.heat + choice.gamble.failHeat, 0, 100);
       }
       outcome = 'gamble_fail';
     } else {
       if (choice.gamble.winDirtyCash) {
         next.dirtyCash = Math.max(0, next.dirtyCash + choice.gamble.winDirtyCash);
         next.stats.totalDirtyEarned += choice.gamble.winDirtyCash;
+      }
+      if (choice.gamble.winHeat) {
+        next.heat = clamp(next.heat + choice.gamble.winHeat, 0, 100);
       }
       outcome = 'gamble_win';
     }
