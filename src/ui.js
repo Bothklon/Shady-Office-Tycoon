@@ -239,6 +239,8 @@ function renderStartScreen(uiState) {
           วิธีเปิด Safari/Chrome
         </button>
       </div>
+
+      <div class="settings-version num">© 2026 Bothklon</div>
     </div>
   `;
 }
@@ -1869,7 +1871,7 @@ function renderModal(state, uiState, unlocked, badges) {
               <button type="button" class="btn btn-danger btn-block" data-action="reset-game">
                 ล้างเซฟและเริ่มเกมใหม่
               </button>
-              <div class="settings-version num">Shady Office Tycoon · v1.0</div>
+              <div class="settings-version num">Shady Office Tycoon · v1.0 · © 2026 Bothklon</div>
             </div>
           </div>
         </div>
