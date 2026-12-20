@@ -23,137 +23,171 @@ export function renderBuildingCrownSvg(tier, bossName = 'บอสใหญ่',
   const isUnlocked = Boolean(fanpageUnlocked || (fanpageSignText && String(fanpageSignText).trim()));
   const signText = fanpageSignText || (isUnlocked ? '★ BOTHKLON FANCLUB ★' : 'ป้ายไฟแฟนเพจ · รอเปิดรับโค้ด');
   const signLen = [...String(signText)].length;
-  const signFontSize = signLen > 30 ? '8' : signLen > 24 ? '9.5' : '10.5';
+  const signFontSize = signLen > 30 ? '10' : signLen > 24 ? '11.6' : '12.8';
   const safeBoss = esc(bossName);
   const safeSign = esc(signText);
 
   if (t === 1) {
-    // Tier 1: Old Shophouse (ตึกแถวเก่า) — water tank, crooked antenna, rusty AC, striped awning trim
+    // Tier 1: Old Shophouse (ตึกแถวเก่า) — enlarged TV antenna, water tank, AC condenser & signboard
     const signBg = isUnlocked ? '#1F3A36' : '#322E2B';
     const signBorder = isUnlocked ? '#FFE066' : '#D98E2B';
     const signTextColor = isUnlocked ? '#FFF4C2' : '#F8F3E6';
     return `
-      <svg class="crown-svg tier-1" viewBox="0 0 360 66" width="100%" height="66" aria-hidden="true">
-        <!-- Transparent sky so stage dusk skyline shows seamlessly behind roof silhouettes -->
-        <!-- Crooked TV Antenna -->
-        <g stroke="#221F1D" stroke-width="2" stroke-linecap="round">
-          <line x1="42" y1="36" x2="36" y2="8"/>
-          <line x1="22" y1="14" x2="52" y2="10"/>
-          <line x1="27" y1="21" x2="47" y2="18"/>
+      <svg class="crown-svg tier-1" viewBox="0 0 360 78" width="100%" height="78" aria-hidden="true">
+        <!-- Crooked TV Antenna (~25% larger, crisp silhouette) -->
+        <g stroke="#221F1D" stroke-width="2.4" stroke-linecap="round">
+          <line x1="34" y1="48" x2="26" y2="6"/>
+          <line x1="10" y1="14" x2="44" y2="9"/>
+          <line x1="14" y1="23" x2="41" y2="19"/>
+          <line x1="19" y1="31" x2="38" y2="28"/>
         </g>
-        <!-- Tin Water Tank (paper-cut with solid shadow) -->
-        <rect x="64" y="15" width="30" height="23" rx="3" fill="#221F1D"/>
-        <rect x="62" y="13" width="30" height="23" rx="3" fill="#9E978B" stroke="#221F1D" stroke-width="2"/>
-        <line x1="62" y1="20" x2="92" y2="20" stroke="#221F1D" stroke-width="1.5"/>
-        <line x1="62" y1="28" x2="92" y2="28" stroke="#221F1D" stroke-width="1.5"/>
-        <!-- AC Condenser -->
-        <rect x="312" y="21" width="32" height="17" fill="#221F1D"/>
-        <rect x="310" y="19" width="32" height="17" fill="#D8CBB3" stroke="#221F1D" stroke-width="2"/>
-        <circle cx="322" cy="27.5" r="5" fill="#5C554E" stroke="#221F1D" stroke-width="1.5"/>
-        <line x1="331" y1="23" x2="338" y2="23" stroke="#221F1D" stroke-width="1.5"/>
-        <line x1="331" y1="27" x2="338" y2="27" stroke="#221F1D" stroke-width="1.5"/>
-        <line x1="331" y1="31" x2="338" y2="31" stroke="#221F1D" stroke-width="1.5"/>
+        <circle cx="26" cy="5.5" r="2.2" fill="#C84637" stroke="#221F1D" stroke-width="1.2"/>
 
-        <!-- Reserved Fanpage Signboard Frame (Phase 5 unlocked marquee) -->
+        <!-- Tin Water Tank (~25% larger with lid rim & plumbing pipe) -->
+        <rect x="52" y="17" width="38" height="31" rx="4" fill="#221F1D"/>
+        <rect x="49" y="14" width="38" height="32" rx="4" fill="#9E978B" stroke="#221F1D" stroke-width="2.2"/>
+        <rect x="47" y="11" width="42" height="5" rx="2" fill="#B6AFA2" stroke="#221F1D" stroke-width="1.8"/>
+        <line x1="49" y1="24" x2="87" y2="24" stroke="#221F1D" stroke-width="1.6"/>
+        <line x1="49" y1="35" x2="87" y2="35" stroke="#221F1D" stroke-width="1.6"/>
+        <path d="M87 38h6v10" fill="none" stroke="#221F1D" stroke-width="2.2" stroke-linejoin="round"/>
+
+        <!-- AC Condenser (~25% larger, balanced weight on right) -->
+        <rect x="309" y="25" width="42" height="23" rx="2" fill="#221F1D"/>
+        <rect x="306" y="22" width="42" height="24" rx="2" fill="#D8CBB3" stroke="#221F1D" stroke-width="2.2"/>
+        <circle cx="321" cy="34" r="7.2" fill="#5C554E" stroke="#221F1D" stroke-width="1.8"/>
+        <circle cx="321" cy="34" r="2.2" fill="#D8CBB3"/>
+        <line x1="333" y1="27" x2="343" y2="27" stroke="#221F1D" stroke-width="1.8"/>
+        <line x1="333" y1="32" x2="343" y2="32" stroke="#221F1D" stroke-width="1.8"/>
+        <line x1="333" y1="37" x2="343" y2="37" stroke="#221F1D" stroke-width="1.8"/>
+        <line x1="333" y1="42" x2="343" y2="42" stroke="#221F1D" stroke-width="1.8"/>
+
+        <!-- Reserved Fanpage Signboard Frame (~20% taller & larger text) -->
         <g data-slot="fanpage-signboard" data-unlocked="${isUnlocked ? 'true' : 'false'}">
-          <line x1="126" y1="38" x2="126" y2="30" stroke="#221F1D" stroke-width="2"/>
-          <line x1="274" y1="38" x2="274" y2="30" stroke="#221F1D" stroke-width="2"/>
-          <rect x="104" y="8" width="194" height="24" rx="4" fill="#221F1D"/>
-          <rect x="102" y="6" width="194" height="24" rx="4" fill="${signBg}" stroke="${signBorder}" stroke-width="${isUnlocked ? '2.5' : '2'}"/>
-          ${isUnlocked ? `<rect x="106" y="9.5" width="186" height="17" rx="2.5" fill="none" stroke="#2A9D8F" stroke-width="1.2" stroke-dasharray="6 3"/>` : ''}
-          <circle class="${isUnlocked ? 'sign-bulb-a' : ''}" cx="111" cy="18" r="${isUnlocked ? '3' : '2.5'}" fill="${isUnlocked ? '#FFE066' : '#D98E2B'}"/>
-          <circle class="${isUnlocked ? 'sign-bulb-b' : ''}" cx="287" cy="18" r="${isUnlocked ? '3' : '2.5'}" fill="${isUnlocked ? '#5EEAD4' : '#2A9D8F'}"/>
-          <text x="199" y="21.5" text-anchor="middle" fill="${signTextColor}" font-size="${signFontSize}" font-weight="700">${safeSign}</text>
+          <line x1="120" y1="48" x2="120" y2="38" stroke="#221F1D" stroke-width="2.4"/>
+          <line x1="276" y1="48" x2="276" y2="38" stroke="#221F1D" stroke-width="2.4"/>
+          <rect x="98" y="12" width="202" height="30" rx="5" fill="#221F1D"/>
+          <rect x="96" y="9" width="202" height="30" rx="5" fill="${signBg}" stroke="${signBorder}" stroke-width="${isUnlocked ? '2.6' : '2.2'}"/>
+          ${isUnlocked ? `<rect x="100" y="13" width="194" height="22" rx="3" fill="none" stroke="#2A9D8F" stroke-width="1.3" stroke-dasharray="6 3"/>` : ''}
+          <circle class="${isUnlocked ? 'sign-bulb-a' : ''}" cx="106" cy="24" r="${isUnlocked ? '3.4' : '2.8'}" fill="${isUnlocked ? '#FFE066' : '#D98E2B'}"/>
+          <circle class="${isUnlocked ? 'sign-bulb-b' : ''}" cx="288" cy="24" r="${isUnlocked ? '3.4' : '2.8'}" fill="${isUnlocked ? '#5EEAD4' : '#2A9D8F'}"/>
+          <text x="197" y="28.2" text-anchor="middle" fill="${signTextColor}" font-size="${signFontSize}" font-weight="700">${safeSign}</text>
         </g>
 
         <!-- Shophouse Concrete Roof Slab -->
-        <rect x="4" y="36" width="352" height="28" rx="3" fill="#544E47" stroke="#221F1D" stroke-width="2"/>
-        <rect x="8" y="40" width="344" height="20" fill="#3D3833"/>
+        <rect x="4" y="48" width="352" height="28" rx="3" fill="#544E47" stroke="#221F1D" stroke-width="2"/>
+        <rect x="8" y="52" width="344" height="20" fill="#3D3833"/>
         <!-- Awning Stripes -->
-        <rect x="10" y="56" width="340" height="6" fill="#C84637"/>
-        <rect x="30" y="56" width="22" height="6" fill="#EFE8D8"/>
-        <rect x="74" y="56" width="22" height="6" fill="#EFE8D8"/>
-        <rect x="118" y="56" width="22" height="6" fill="#EFE8D8"/>
-        <rect x="162" y="56" width="22" height="6" fill="#EFE8D8"/>
-        <rect x="206" y="56" width="22" height="6" fill="#EFE8D8"/>
-        <rect x="250" y="56" width="22" height="6" fill="#EFE8D8"/>
-        <rect x="294" y="56" width="22" height="6" fill="#EFE8D8"/>
-        <text x="18" y="52" fill="#F8F3E6" font-size="12" font-weight="700">ตึกแถวเก่า (ระดับ 1)</text>
-        <text x="342" y="52" text-anchor="end" fill="#E8C684" font-size="12" font-weight="700">${safeBoss}</text>
+        <rect x="10" y="68" width="340" height="6" fill="#C84637"/>
+        <rect x="30" y="68" width="22" height="6" fill="#EFE8D8"/>
+        <rect x="74" y="68" width="22" height="6" fill="#EFE8D8"/>
+        <rect x="118" y="68" width="22" height="6" fill="#EFE8D8"/>
+        <rect x="162" y="68" width="22" height="6" fill="#EFE8D8"/>
+        <rect x="206" y="68" width="22" height="6" fill="#EFE8D8"/>
+        <rect x="250" y="68" width="22" height="6" fill="#EFE8D8"/>
+        <rect x="294" y="68" width="22" height="6" fill="#EFE8D8"/>
+        <text x="18" y="64" fill="#F8F3E6" font-size="12" font-weight="700">ตึกแถวเก่า (ระดับ 1)</text>
+        <text x="342" y="64" text-anchor="end" fill="#E8C684" font-size="12" font-weight="700">${safeBoss}</text>
       </svg>
     `;
   }
 
   if (t === 2) {
-    // Tier 2: Suburban Office (ออฟฟิศชานเมือง) — satellite dish, HVAC unit, teal trim signboard
+    // Tier 2: Suburban Office (ออฟฟิศชานเมือง) — enlarged bold satellite dish, HVAC unit & signboard
     const signBg = isUnlocked ? '#1A3A3A' : '#23373B';
     const signBorder = isUnlocked ? '#FFE066' : '#2A9D8F';
     const signTextColor = isUnlocked ? '#FFF4C2' : '#F8F3E6';
     return `
-      <svg class="crown-svg tier-2" viewBox="0 0 360 66" width="100%" height="66" aria-hidden="true">
-        <!-- Satellite Dish -->
+      <svg class="crown-svg tier-2" viewBox="0 0 360 78" width="100%" height="78" aria-hidden="true">
+        <!-- Satellite Dish (~25% larger with bold strokes balanced against HVAC) -->
         <g>
-          <line x1="40" y1="36" x2="40" y2="24" stroke="#221F1D" stroke-width="2.5"/>
-          <path d="M26 16 Q40 28 54 12 Z" fill="#EFE8D8" stroke="#221F1D" stroke-width="2"/>
-          <line x1="40" y1="19" x2="48" y2="11" stroke="#221F1D" stroke-width="1.5"/>
-          <circle cx="49" cy="10" r="2.2" fill="#C84637"/>
+          <rect x="27" y="40" width="22" height="6" rx="1.5" fill="#464E50" stroke="#221F1D" stroke-width="2"/>
+          <line x1="38" y1="40" x2="38" y2="27" stroke="#221F1D" stroke-width="3.2" stroke-linecap="round"/>
+          <line x1="31" y1="40" x2="38" y2="30" stroke="#221F1D" stroke-width="2"/>
+          <line x1="45" y1="40" x2="38" y2="30" stroke="#221F1D" stroke-width="2"/>
+          <path d="M16 17 Q38 35 60 11 Z" fill="#EFE8D8" stroke="#221F1D" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M23 18 Q38 28 53 14" fill="none" stroke="#B7AEA0" stroke-width="1.6"/>
+          <line x1="39" y1="22" x2="51" y2="9" stroke="#221F1D" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="52.5" cy="8" r="3.4" fill="#C84637" stroke="#221F1D" stroke-width="1.5"/>
         </g>
-        <!-- HVAC Roof Box -->
-        <rect x="304" y="16" width="40" height="22" fill="#221F1D"/>
-        <rect x="302" y="14" width="40" height="22" fill="#8C9996" stroke="#221F1D" stroke-width="2"/>
-        <line x1="308" y1="20" x2="336" y2="20" stroke="#221F1D" stroke-width="1.5"/>
-        <line x1="308" y1="25" x2="336" y2="25" stroke="#221F1D" stroke-width="1.5"/>
-        <line x1="308" y1="30" x2="336" y2="30" stroke="#221F1D" stroke-width="1.5"/>
 
-        <!-- Reserved Fanpage Signboard Frame (Phase 5 unlocked marquee) -->
+        <!-- HVAC Roof Box (~20% larger with crisp louvers & exhaust cap) -->
+        <rect x="301" y="21" width="48" height="26" rx="2" fill="#221F1D"/>
+        <rect x="298" y="18" width="48" height="28" rx="2" fill="#8C9996" stroke="#221F1D" stroke-width="2.2"/>
+        <rect x="304" y="13" width="14" height="5" rx="1" fill="#6F7D7A" stroke="#221F1D" stroke-width="1.8"/>
+        <line x1="305" y1="25" x2="339" y2="25" stroke="#221F1D" stroke-width="1.8"/>
+        <line x1="305" y1="31" x2="339" y2="31" stroke="#221F1D" stroke-width="1.8"/>
+        <line x1="305" y1="37" x2="339" y2="37" stroke="#221F1D" stroke-width="1.8"/>
+        <line x1="305" y1="42" x2="339" y2="42" stroke="#221F1D" stroke-width="1.6"/>
+
+        <!-- Reserved Fanpage Signboard Frame (~20% taller & larger text) -->
         <g data-slot="fanpage-signboard" data-unlocked="${isUnlocked ? 'true' : 'false'}">
-          <rect x="86" y="7" width="196" height="25" rx="4" fill="#221F1D"/>
-          <rect x="84" y="5" width="196" height="25" rx="4" fill="${signBg}" stroke="${signBorder}" stroke-width="${isUnlocked ? '2.5' : '2'}"/>
-          <rect class="${isUnlocked ? 'sign-bulb-a' : ''}" x="90" y="10" width="6" height="15" rx="2" fill="${isUnlocked ? '#FFE066' : '#2A9D8F'}"/>
-          <rect class="${isUnlocked ? 'sign-bulb-b' : ''}" x="268" y="10" width="6" height="15" rx="2" fill="${isUnlocked ? '#5EEAD4' : '#D98E2B'}"/>
-          <text x="182" y="21" text-anchor="middle" fill="${signTextColor}" font-size="${signFontSize}" font-weight="700">${safeSign}</text>
+          <line x1="100" y1="46" x2="100" y2="38" stroke="#221F1D" stroke-width="2.4"/>
+          <line x1="262" y1="46" x2="262" y2="38" stroke="#221F1D" stroke-width="2.4"/>
+          <rect x="77" y="11" width="212" height="30" rx="5" fill="#221F1D"/>
+          <rect x="75" y="8" width="212" height="30" rx="5" fill="${signBg}" stroke="${signBorder}" stroke-width="${isUnlocked ? '2.6' : '2.2'}"/>
+          <rect class="${isUnlocked ? 'sign-bulb-a' : ''}" x="82" y="14" width="6.5" height="18" rx="2" fill="${isUnlocked ? '#FFE066' : '#2A9D8F'}"/>
+          <rect class="${isUnlocked ? 'sign-bulb-b' : ''}" x="273.5" y="14" width="6.5" height="18" rx="2" fill="${isUnlocked ? '#5EEAD4' : '#D98E2B'}"/>
+          <text x="181" y="27.2" text-anchor="middle" fill="${signTextColor}" font-size="${signFontSize}" font-weight="700">${safeSign}</text>
         </g>
 
         <!-- Suburban Office Fascia -->
-        <rect x="4" y="34" width="352" height="30" rx="3" fill="#2E3B3E" stroke="#221F1D" stroke-width="2"/>
-        <rect x="4" y="34" width="352" height="6" fill="#2A9D8F"/>
-        <text x="16" y="54" fill="#F8F3E6" font-size="12" font-weight="700">ออฟฟิศชานเมือง (ระดับ 2)</text>
-        <text x="344" y="54" text-anchor="end" fill="#9BD7CE" font-size="12" font-weight="700">${safeBoss}</text>
+        <rect x="4" y="46" width="352" height="30" rx="3" fill="#2E3B3E" stroke="#221F1D" stroke-width="2"/>
+        <rect x="4" y="46" width="352" height="6" fill="#2A9D8F"/>
+        <text x="16" y="66" fill="#F8F3E6" font-size="12" font-weight="700">ออฟฟิศชานเมือง (ระดับ 2)</text>
+        <text x="344" y="66" text-anchor="end" fill="#9BD7CE" font-size="12" font-weight="700">${safeBoss}</text>
       </svg>
     `;
   }
 
-  // Tier 3: Border Luxury Tower (ตึกหรูชายแดน) — stepped crown, warning beacon, CCTV, gold-trimmed signboard
+  // Tier 3: Border Luxury Tower (ตึกหรูชายแดน) — grand spires, radar/CCTV domes, Art-Deco crown & gold signboard
   const signBg3 = isUnlocked ? '#2E1F38' : '#251F2B';
   const signBorder3 = isUnlocked ? '#FFE066' : '#D98E2B';
   const signTextColor3 = isUnlocked ? '#FFF4C2' : '#FDEAC4';
   return `
-    <svg class="crown-svg tier-3" viewBox="0 0 360 70" width="100%" height="70" aria-hidden="true">
-      <!-- Left & Right Signal Spires -->
-      <line x1="28" y1="36" x2="28" y2="8" stroke="#221F1D" stroke-width="2.5"/>
-      <circle cx="28" cy="7" r="3.5" fill="#C84637" stroke="#221F1D" stroke-width="1.5"/>
-      <line x1="332" y1="36" x2="332" y2="8" stroke="#221F1D" stroke-width="2.5"/>
-      <circle cx="332" cy="7" r="3.5" fill="#C84637" stroke="#221F1D" stroke-width="1.5"/>
+    <svg class="crown-svg tier-3" viewBox="0 0 360 82" width="100%" height="82" aria-hidden="true">
+      <!-- Left & Right Grand Signal Spires + Aviation Warning Beacons -->
+      <g>
+        <rect x="15" y="38" width="16" height="10" rx="1.5" fill="#3D3443" stroke="#221F1D" stroke-width="2"/>
+        <line x1="23" y1="38" x2="23" y2="9" stroke="#221F1D" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="16" y1="22" x2="30" y2="22" stroke="#D98E2B" stroke-width="2"/>
+        <circle cx="23" cy="7.5" r="4.8" fill="#C84637" stroke="#221F1D" stroke-width="1.8"/>
+        <circle cx="21.5" cy="6.2" r="1.4" fill="#FFD4CC"/>
 
-      <!-- Stepped Art-Deco Parapet -->
-      <polygon points="48,38 66,18 294,18 312,38" fill="#3D3443" stroke="#221F1D" stroke-width="2"/>
+        <rect x="329" y="38" width="16" height="10" rx="1.5" fill="#3D3443" stroke="#221F1D" stroke-width="2"/>
+        <line x1="337" y1="38" x2="337" y2="9" stroke="#221F1D" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="330" y1="22" x2="344" y2="22" stroke="#D98E2B" stroke-width="2"/>
+        <circle cx="337" cy="7.5" r="4.8" fill="#C84637" stroke="#221F1D" stroke-width="1.8"/>
+        <circle cx="335.5" cy="6.2" r="1.4" fill="#FFD4CC"/>
+      </g>
 
-      <!-- Reserved Fanpage Signboard Frame (Phase 5 unlocked marquee) -->
+      <!-- Stepped Art-Deco Parapet Crown & Gold Trim -->
+      <polygon points="34,48 56,19 304,19 326,48" fill="#3D3443" stroke="#221F1D" stroke-width="2.2" stroke-linejoin="round"/>
+      <line x1="56" y1="23" x2="304" y2="23" stroke="#D98E2B" stroke-width="2"/>
+
+      <!-- Left & Right Rooftop Security Radar / Satellite Domes -->
+      <g>
+        <path d="M39 48v-11a9 9 0 0 1 18 0v11z" fill="#52465B" stroke="#221F1D" stroke-width="2"/>
+        <circle cx="48" cy="36" r="3" fill="#D98E2B" stroke="#221F1D" stroke-width="1.2"/>
+        <path d="M303 48v-11a9 9 0 0 1 18 0v11z" fill="#52465B" stroke="#221F1D" stroke-width="2"/>
+        <circle cx="312" cy="36" r="3" fill="#D98E2B" stroke="#221F1D" stroke-width="1.2"/>
+      </g>
+
+      <!-- Reserved Fanpage Signboard Frame (~20% taller & larger text) -->
       <g data-slot="fanpage-signboard" data-unlocked="${isUnlocked ? 'true' : 'false'}">
-        <rect x="78" y="8" width="208" height="25" rx="4" fill="#221F1D"/>
-        <rect x="76" y="6" width="208" height="25" rx="4" fill="${signBg3}" stroke="${signBorder3}" stroke-width="${isUnlocked ? '2.8' : '2.5'}"/>
-        ${isUnlocked ? `<rect x="81" y="10" width="198" height="17" rx="2.5" fill="none" stroke="#C4933F" stroke-width="1.2" stroke-dasharray="8 4"/>` : ''}
-        <circle class="${isUnlocked ? 'sign-bulb-a' : ''}" cx="86" cy="18.5" r="${isUnlocked ? '3.4' : '3'}" fill="${isUnlocked ? '#FFE066' : '#D98E2B'}"/>
-        <circle class="${isUnlocked ? 'sign-bulb-b' : ''}" cx="274" cy="18.5" r="${isUnlocked ? '3.4' : '3'}" fill="${isUnlocked ? '#FFE066' : '#D98E2B'}"/>
-        <text x="180" y="22" text-anchor="middle" fill="${signTextColor3}" font-size="${signFontSize}" font-weight="700">${safeSign}</text>
+        <rect x="70" y="12" width="222" height="30" rx="5" fill="#221F1D"/>
+        <rect x="68" y="9" width="222" height="30" rx="5" fill="${signBg3}" stroke="${signBorder3}" stroke-width="${isUnlocked ? '2.8' : '2.5'}"/>
+        ${isUnlocked ? `<rect x="73" y="13" width="212" height="22" rx="3" fill="none" stroke="#C4933F" stroke-width="1.3" stroke-dasharray="8 4"/>` : ''}
+        <circle class="${isUnlocked ? 'sign-bulb-a' : ''}" cx="79" cy="24" r="${isUnlocked ? '3.8' : '3.4'}" fill="${isUnlocked ? '#FFE066' : '#D98E2B'}"/>
+        <circle class="${isUnlocked ? 'sign-bulb-b' : ''}" cx="279" cy="24" r="${isUnlocked ? '3.8' : '3.4'}" fill="${isUnlocked ? '#FFE066' : '#D98E2B'}"/>
+        <text x="179" y="28.2" text-anchor="middle" fill="${signTextColor3}" font-size="${signFontSize}" font-weight="700">${safeSign}</text>
       </g>
 
       <!-- Luxury Tower Header Slab -->
-      <rect x="4" y="36" width="352" height="32" rx="3" fill="#28222D" stroke="#221F1D" stroke-width="2"/>
-      <rect x="6" y="38" width="348" height="5" fill="#D98E2B"/>
-      <rect x="6" y="61" width="348" height="4" fill="#6D597A"/>
-      <text x="16" y="55" fill="#F8F3E6" font-size="12" font-weight="700">ตึกหรูชายแดน (ระดับ 3)</text>
-      <text x="344" y="55" text-anchor="end" fill="#F2C879" font-size="12" font-weight="700">${safeBoss}</text>
+      <rect x="4" y="48" width="352" height="32" rx="3" fill="#28222D" stroke="#221F1D" stroke-width="2"/>
+      <rect x="6" y="50" width="348" height="5" fill="#D98E2B"/>
+      <rect x="6" y="73" width="348" height="4" fill="#6D597A"/>
+      <text x="16" y="67" fill="#F8F3E6" font-size="12" font-weight="700">ตึกหรูชายแดน (ระดับ 3)</text>
+      <text x="344" y="67" text-anchor="end" fill="#F2C879" font-size="12" font-weight="700">${safeBoss}</text>
     </svg>
   `;
 }
@@ -242,14 +276,14 @@ function pmSign(title, bg, w, accent, lv, lit = true, badgeIcon = null, fontSize
     pmL(pmR(x + 2, 4, w - 4, 19.5), lit ? accent : '#7A746C', 1.25) +
     `<text x="${W / 2}" y="${textY}" text-anchor="middle" class="shopsign"${fsAttr}>${esc(title)}</text>` +
     // Left Paper-Mall circular neon/star emblem badge (inset safely for mobile aspect ratios)
-    `<g transform="translate(15.5 14)">
-      <circle r="9.2" fill="${lit ? '#2B2528' : '#3C3936'}" stroke="${lvStroke}" stroke-width="1.5"/>
+    `<g transform="translate(15 13.8)">
+      <circle r="10.2" fill="${lit ? '#2B2528' : '#3C3936'}" stroke="${lvStroke}" stroke-width="1.5"/>
       ${badgeIcon ?? defaultIcon}
     </g>` +
-    // Right compact Paper-Mall style Lv.X circular badge
-    `<g transform="translate(132.5 14)">
-      <circle r="9.2" fill="${lvFill}" stroke="${lvStroke}" stroke-width="1.5"/>
-      <text x="0" y="2.8" text-anchor="middle" fill="${lvText}" font-size="7.4" font-weight="800">Lv.${lv}</text>
+    // Right compact Paper-Mall style Lv.X circular badge (~20% larger for crisp mobile legibility)
+    `<g transform="translate(133 13.8)">
+      <circle r="10.8" fill="${lvFill}" stroke="${lvStroke}" stroke-width="1.5"/>
+      <text x="0" y="3.3" text-anchor="middle" fill="${lvText}" font-size="9.2" font-weight="800" letter-spacing="-0.2">Lv.${lv}</text>
     </g>`
   );
 }
@@ -3167,12 +3201,12 @@ export function renderEmptySlotSvg(canPlace = false) {
         ${pmL('M109 73q5-5 10 0', '#544E47', 1)}
       </g>
 
-      <!-- Center Paper-Cut "+ สร้างห้อง" Stamp Pill (~20% larger for mobile readability) -->
-      <g transform="translate(16, 38)">
-        ${pmSh(pmR(1.8, 2.2, 116, 28), 0.36)}
-        <rect x="0" y="0" width="116" height="28" rx="6" fill="${badgeBg}" stroke="${badgeBorder}" stroke-width="1.8"/>
-        <rect x="3" y="3" width="110" height="22" rx="3.8" fill="none" stroke="${badgeBorder}" stroke-width="0.8" opacity="0.48"/>
-        <text x="58" y="18.8" text-anchor="middle" fill="#FFFDF7" font-size="13.5" font-weight="800">${badgeText}</text>
+      <!-- Center Paper-Cut "+ สร้างห้อง" Stamp Pill (~18% larger text for crisp mobile legibility) -->
+      <g transform="translate(11, 35)">
+        ${pmSh(pmR(2, 2.4, 126, 32), 0.36)}
+        <rect x="0" y="0" width="126" height="32" rx="6.5" fill="${badgeBg}" stroke="${badgeBorder}" stroke-width="1.9"/>
+        <rect x="3" y="3" width="120" height="26" rx="4" fill="none" stroke="${badgeBorder}" stroke-width="0.85" opacity="0.48"/>
+        <text x="63" y="21.4" text-anchor="middle" fill="#FFFDF7" font-size="${canPlace ? '14.6' : '16'}" font-weight="800">${badgeText}</text>
       </g>
 
       ${pmPosts(postCol)}
@@ -3195,44 +3229,48 @@ export function renderStreetSceneSvg(heat) {
     <rect x="0" y="0" width="360" height="29" fill="${walkCol}"/>
     ${pmL('M0 14h360M45 0v29M95 0v29M145 0v29M195 0v29M245 0v29M295 0v29M340 0v29', '#8C8173', 0.8)}
 
-    <!-- Left Streetlamp (~2x scale, grounded on sidewalk with dimensional hood & subtle flat glow) -->
+    <!-- Left Tall Streetlamp (~3x taller than postbox/bin, rises naturally above sidewalk via overflow: visible) -->
     <g>
-      <polygon points="34,11 19,29 50,29" fill="${lampGlow}" opacity="0.16"/>
-      <ellipse cx="22" cy="28.5" rx="9" ry="2.2" fill="${PM_INK}" opacity="0.22"/>
-      <rect x="19" y="3" width="5.5" height="24.5" rx="1" fill="#46413C" stroke="${PM_INK}" stroke-width="1.2"/>
-      <rect x="16" y="22.5" width="11.5" height="5.5" rx="1.4" fill="#3B3632" stroke="${PM_INK}" stroke-width="1.2"/>
-      <path d="M21 5.5h17l-3.5 5.5h-13.5z" fill="#59534D" stroke="${PM_INK}" stroke-width="1.15" stroke-linejoin="round"/>
-      <ellipse cx="32.5" cy="11.5" rx="5.5" ry="2.4" fill="${lampGlow}" stroke="${PM_INK}" stroke-width="0.8"/>
+      <polygon points="31,-14 14,29 52,29" fill="${lampGlow}" opacity="0.14"/>
+      <ellipse cx="15" cy="28.5" rx="9" ry="2.2" fill="${PM_INK}" opacity="0.24"/>
+      <!-- Pedestal base + decorative mid-collar + tall tapered pole -->
+      <rect x="12.5" y="-23" width="5" height="50.5" rx="1.2" fill="#46413C" stroke="${PM_INK}" stroke-width="1.2"/>
+      <rect x="11" y="2" width="8" height="3.2" rx="1" fill="#59534D" stroke="${PM_INK}" stroke-width="1"/>
+      <rect x="9.5" y="21.5" width="11" height="6.5" rx="1.5" fill="#3B3632" stroke="${PM_INK}" stroke-width="1.2"/>
+      <!-- Gooseneck arm & hooded lamp head -->
+      <path d="M15 -22 q2 -5 10 -4 h11 l-4 6 h-13 z" fill="#59534D" stroke="${PM_INK}" stroke-width="1.2" stroke-linejoin="round"/>
+      <ellipse cx="29.5" cy="-19.5" rx="6" ry="2.6" fill="${lampGlow}" stroke="${PM_INK}" stroke-width="0.9"/>
     </g>
 
-    <!-- Right Streetlamp (balanced counterpart on right edge) -->
+    <!-- Right Tall Streetlamp (balanced tall counterpart with clean spacing from bin & postbox) -->
     <g>
-      <polygon points="328,11 312,29 343,29" fill="${lampGlow}" opacity="0.15"/>
-      <ellipse cx="340" cy="28.5" rx="8.5" ry="2.1" fill="${PM_INK}" opacity="0.22"/>
-      <rect x="337" y="3" width="5.5" height="24.5" rx="1" fill="#46413C" stroke="${PM_INK}" stroke-width="1.2"/>
-      <rect x="334" y="22.5" width="11.5" height="5.5" rx="1.4" fill="#3B3632" stroke="${PM_INK}" stroke-width="1.2"/>
-      <path d="M340 5.5h-17l3.5 5.5h13.5z" fill="#59534D" stroke="${PM_INK}" stroke-width="1.15" stroke-linejoin="round"/>
-      <ellipse cx="328.5" cy="11.5" rx="5.5" ry="2.4" fill="${lampGlow}" stroke="${PM_INK}" stroke-width="0.8"/>
+      <polygon points="329,-14 308,29 346,29" fill="${lampGlow}" opacity="0.14"/>
+      <ellipse cx="345" cy="28.5" rx="9" ry="2.2" fill="${PM_INK}" opacity="0.24"/>
+      <rect x="342.5" y="-23" width="5" height="50.5" rx="1.2" fill="#46413C" stroke="${PM_INK}" stroke-width="1.2"/>
+      <rect x="341" y="2" width="8" height="3.2" rx="1" fill="#59534D" stroke="${PM_INK}" stroke-width="1"/>
+      <rect x="339.5" y="21.5" width="11" height="6.5" rx="1.5" fill="#3B3632" stroke="${PM_INK}" stroke-width="1.2"/>
+      <path d="M345 -22 q-2 -5 -10 -4 h-11 l4 6 h13 z" fill="#59534D" stroke="${PM_INK}" stroke-width="1.2" stroke-linejoin="round"/>
+      <ellipse cx="330.5" cy="-19.5" rx="6" ry="2.6" fill="${lampGlow}" stroke="${PM_INK}" stroke-width="0.9"/>
     </g>
 
-    <!-- Right Sidewalk Props: Red Postbox & Trash Bin (~1.9x larger, clear mobile detail) -->
+    <!-- Right Sidewalk Props: Red Postbox & Trash Bin (evenly spaced from each other and right streetlamp) -->
     <g>
       <!-- Classic Red Postbox (ตู้ไปรษณีย์แดง) -->
-      <ellipse cx="286" cy="28.5" rx="8.5" ry="2.1" fill="${PM_INK}" opacity="0.24"/>
-      <rect x="279" y="10" width="14" height="18" rx="2.5" fill="#C83E32" stroke="${PM_INK}" stroke-width="1.2"/>
-      <path d="M278 10.5q8-6 16 0z" fill="#A93026" stroke="${PM_INK}" stroke-width="1.15" stroke-linejoin="round"/>
-      <rect x="281.5" y="12.8" width="9" height="2.4" rx="0.8" fill="#231A14"/>
-      <rect x="280.5" y="17.5" width="11" height="4.5" rx="0.8" fill="#F8F3E6" stroke="${PM_INK}" stroke-width="0.7"/>
-      <rect x="277.5" y="25.5" width="17" height="3" rx="0.9" fill="#3B3632" stroke="${PM_INK}" stroke-width="1"/>
+      <ellipse cx="256" cy="28.5" rx="8.5" ry="2.1" fill="${PM_INK}" opacity="0.24"/>
+      <rect x="249" y="10" width="14" height="18" rx="2.5" fill="#C83E32" stroke="${PM_INK}" stroke-width="1.2"/>
+      <path d="M248 10.5q8-6 16 0z" fill="#A93026" stroke="${PM_INK}" stroke-width="1.15" stroke-linejoin="round"/>
+      <rect x="251.5" y="12.8" width="9" height="2.4" rx="0.8" fill="#231A14"/>
+      <rect x="250.5" y="17.5" width="11" height="4.5" rx="0.8" fill="#F8F3E6" stroke="${PM_INK}" stroke-width="0.7"/>
+      <rect x="247.5" y="25.5" width="17" height="3" rx="0.9" fill="#3B3632" stroke="${PM_INK}" stroke-width="1"/>
 
       <!-- Detailed Sidewalk Trash Bin (ถังขยะ) -->
-      <ellipse cx="311" cy="28.5" rx="10" ry="2.2" fill="${PM_INK}" opacity="0.24"/>
-      <rect x="302" y="10" width="18" height="18" rx="2.2" fill="#536966" stroke="${PM_INK}" stroke-width="1.2"/>
-      <path d="M300.5 10.5h21l-1.5-4.5h-18z" fill="#3F524F" stroke="${PM_INK}" stroke-width="1.15" stroke-linejoin="round"/>
-      <rect x="306.5" y="7.2" width="9" height="2.2" rx="0.8" fill="#231A14"/>
-      <line x1="306.5" y1="13.5" x2="306.5" y2="24.5" stroke="#2D3C3A" stroke-width="1.2"/>
-      <line x1="311" y1="13.5" x2="311" y2="24.5" stroke="#2D3C3A" stroke-width="1.2"/>
-      <line x1="315.5" y1="13.5" x2="315.5" y2="24.5" stroke="#2D3C3A" stroke-width="1.2"/>
+      <ellipse cx="295" cy="28.5" rx="10" ry="2.2" fill="${PM_INK}" opacity="0.24"/>
+      <rect x="286" y="10" width="18" height="18" rx="2.2" fill="#536966" stroke="${PM_INK}" stroke-width="1.2"/>
+      <path d="M284.5 10.5h21l-1.5-4.5h-18z" fill="#3F524F" stroke="${PM_INK}" stroke-width="1.15" stroke-linejoin="round"/>
+      <rect x="290.5" y="7.2" width="9" height="2.2" rx="0.8" fill="#231A14"/>
+      <line x1="290.5" y1="13.5" x2="290.5" y2="24.5" stroke="#2D3C3A" stroke-width="1.2"/>
+      <line x1="295" y1="13.5" x2="295" y2="24.5" stroke="#2D3C3A" stroke-width="1.2"/>
+      <line x1="299.5" y1="13.5" x2="299.5" y2="24.5" stroke="#2D3C3A" stroke-width="1.2"/>
     </g>
 
     <!-- Curb Strip (y=28.5..33.5) -->
@@ -3347,6 +3385,35 @@ export function renderStreetSceneSvg(heat) {
       </svg>
     `
   };
+}
+
+/**
+ * Thin Underground Soil & Sub-Base Strata Divider SVG+ (sits flush below the street road, above B1)
+ * Flat paper-cut layers, zero heavy filters, pointer-events: none.
+ */
+export function renderUndergroundStrataSvg() {
+  return `
+    <svg class="underground-strata-svg" viewBox="0 0 360 12" preserveAspectRatio="none" width="100%" height="12" pointer-events="none" aria-hidden="true">
+      <rect x="0" y="0" width="360" height="2.5" fill="#1F1B18"/>
+      <rect x="0" y="2.5" width="360" height="3.5" fill="#524336"/>
+      <rect x="0" y="6" width="360" height="6" fill="#2C241E"/>
+      <line x1="0" y1="6" x2="360" y2="6" stroke="#3A3028" stroke-width="1"/>
+      <g fill="#6B5949" opacity="0.72">
+        <rect x="18" y="3.2" width="10" height="1.8" rx="0.9"/>
+        <rect x="64" y="3.5" width="7" height="1.5" rx="0.7"/>
+        <rect x="118" y="3.1" width="12" height="1.8" rx="0.9"/>
+        <rect x="176" y="3.4" width="8" height="1.6" rx="0.8"/>
+        <rect x="234" y="3.2" width="11" height="1.8" rx="0.9"/>
+        <rect x="292" y="3.5" width="7" height="1.5" rx="0.7"/>
+        <rect x="334" y="3.2" width="10" height="1.8" rx="0.9"/>
+      </g>
+      <g fill="#42362D" opacity="0.85">
+        <rect x="40" y="8" width="9" height="1.8" rx="0.9"/>
+        <rect x="148" y="8.2" width="11" height="1.6" rx="0.8"/>
+        <rect x="262" y="7.8" width="10" height="1.8" rx="0.9"/>
+      </g>
+    </svg>
+  `;
 }
 
 /**

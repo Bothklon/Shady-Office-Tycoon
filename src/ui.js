@@ -32,6 +32,7 @@ import {
   renderRoomSceneSvg,
   renderEmptySlotSvg,
   renderStreetSceneSvg,
+  renderUndergroundStrataSvg,
   renderCoffeeSupportBadgeSvg,
   drawCharacter
 } from './art.js';
@@ -238,65 +239,66 @@ function renderStartScreen(uiState) {
 
 function renderBuildingStage(state, uiState) {
   const tierDef = BUILDING_TIERS[state.buildingTier];
-  const floorOrder = ['F4', 'F3', 'F2', 'F1', 'B1'].filter((f) => tierDef.floors.includes(f));
+  const aboveGroundFloors = ['F4', 'F3', 'F2', 'F1'].filter((f) => tierDef.floors.includes(f));
+  const hasBasement = tierDef.floors.includes('B1');
   const placingDef = uiState.placementRoomType ? ROOMS[uiState.placementRoomType] : null;
 
-  const floorsHtml = floorOrder
-    .map((floor) => {
-      const slotsHtml = [0, 1, 2]
-        .map((slot) => {
-          const key = `${floor}_${slot}`;
-          const room = state.rooms[key];
-          if (room) {
-            const def = ROOMS[room.type];
-            const meta =
-              def.zone === 'front'
-                ? `ฟอก ${fmtCompact(room.launderTarget)}`
-                : def.zone === 'ops'
-                ? room.staffId
-                  ? 'ทำงานอยู่'
-                  : 'ว่างคน'
-                : `Lv.${room.level}`;
-            return `
-              <button
-                type="button"
-                class="room-slot zone-${def.zone} ${def.zone === 'ops' && !room.staffId ? 'is-vacant' : ''}"
-                data-action="open-room"
-                data-room-key="${key}"
-              >
-                <div class="room-art-wrap">${renderRoomSceneSvg(room)}</div>
-                <span class="room-name">${escapeHtml(def.name)}</span>
-                <span class="room-meta num">${meta}</span>
-              </button>
-            `;
-          }
-
-          const canPlaceHere = Boolean(placingDef && placingDef.allowedFloors.includes(floor));
+  const renderFloorRow = (floor) => {
+    const slotsHtml = [0, 1, 2]
+      .map((slot) => {
+        const key = `${floor}_${slot}`;
+        const room = state.rooms[key];
+        if (room) {
+          const def = ROOMS[room.type];
+          const meta =
+            def.zone === 'front'
+              ? `ฟอก ${fmtCompact(room.launderTarget)}`
+              : def.zone === 'ops'
+              ? room.staffId
+                ? 'ทำงานอยู่'
+                : 'ว่างคน'
+              : `Lv.${room.level}`;
           return `
             <button
               type="button"
-              class="room-slot is-empty ${canPlaceHere ? 'is-placeable' : ''}"
-              data-action="${canPlaceHere ? 'place-room-slot' : 'open-build-for-slot'}"
+              class="room-slot zone-${def.zone} ${def.zone === 'ops' && !room.staffId ? 'is-vacant' : ''}"
+              data-action="open-room"
               data-room-key="${key}"
             >
-              <div class="room-art-wrap">${renderEmptySlotSvg(canPlaceHere)}</div>
-              <span class="room-name">${canPlaceHere ? 'วางที่นี่' : 'ช่องว่าง'}</span>
-              <span class="room-meta">ชั้น ${floor}</span>
+              <div class="room-art-wrap">${renderRoomSceneSvg(room)}</div>
+              <span class="room-name">${escapeHtml(def.name)}</span>
+              <span class="room-meta num">${meta}</span>
             </button>
           `;
-        })
-        .join('');
+        }
 
-      const floorCls = floor === 'B1' ? 'floor-b1' : floor === 'F1' ? 'floor-f1' : '';
-      return `
-        <div class="floor-row ${floorCls}">
-          <div class="floor-label">${floor}</div>
-          ${slotsHtml}
-        </div>
-      `;
-    })
-    .join('');
+        const canPlaceHere = Boolean(placingDef && placingDef.allowedFloors.includes(floor));
+        return `
+          <button
+            type="button"
+            class="room-slot is-empty ${canPlaceHere ? 'is-placeable' : ''}"
+            data-action="${canPlaceHere ? 'place-room-slot' : 'open-build-for-slot'}"
+            data-room-key="${key}"
+          >
+            <div class="room-art-wrap">${renderEmptySlotSvg(canPlaceHere)}</div>
+            <span class="room-name">${canPlaceHere ? 'วางที่นี่' : 'ช่องว่าง'}</span>
+            <span class="room-meta">ชั้น ${floor}</span>
+          </button>
+        `;
+      })
+      .join('');
 
+    const floorCls = floor === 'B1' ? 'floor-b1' : floor === 'F1' ? 'floor-f1' : '';
+    return `
+      <div class="floor-row ${floorCls}">
+        <div class="floor-label">${floor}</div>
+        ${slotsHtml}
+      </div>
+    `;
+  };
+
+  const aboveGroundHtml = aboveGroundFloors.map(renderFloorRow).join('');
+  const basementHtml = hasBasement ? renderFloorRow('B1') : '';
   const street = renderStreetSceneSvg(state.heat);
 
   return `
@@ -345,17 +347,33 @@ function renderBuildingStage(state, uiState) {
         >−</button>
       </div>
 
-      <div class="building-scroll">
-        <div class="building-frame tier-${state.buildingTier} ${uiState.zoomOut ? 'zoom-out' : ''}">
-          <div class="building-crown-wrap">
-            ${renderBuildingCrownSvg(state.buildingTier, state.bossName, state.fanpageSign || '')}
+      <div class="building-scroll ${hasBasement ? 'has-basement' : ''}">
+        <div class="building-stack tier-${state.buildingTier} ${uiState.zoomOut ? 'zoom-out' : ''}">
+          <div class="building-frame tier-${state.buildingTier}">
+            <div class="building-crown-wrap">
+              ${renderBuildingCrownSvg(state.buildingTier, state.bossName, state.fanpageSign || '')}
+            </div>
+            ${aboveGroundHtml}
           </div>
-          ${floorsHtml}
+
+          <div class="street-layer ${street.cls} ${hasBasement ? 'has-basement' : ''}" aria-hidden="true">
+            ${street.svg}
+          </div>
+
+          ${
+            hasBasement
+              ? `<div class="underground-zone">
+                  ${renderUndergroundStrataSvg()}
+                  <div class="underground-frame">
+                    ${basementHtml}
+                  </div>
+                </div>`
+              : ''
+          }
         </div>
       </div>
 
-      <div class="street-layer ${street.cls}" aria-hidden="true">
-        ${street.svg}
+      <div class="street-caption-bar ${street.cls}" aria-hidden="true">
         <div class="street-caption">${street.caption}</div>
       </div>
     </main>
@@ -1722,7 +1740,7 @@ export function renderApp(root, state, uiState, timeSnap) {
       : '';
 
   const staffNavLabel = unlocked.resources ? 'คน/คลังของ' : 'พนักงาน';
-  const scriptsNavLabel = unlocked.rivals || unlocked.connections ? 'สคริปต์/สาย' : unlocked.rdLab ? 'สคริปต์/R&D' : 'สคริปต์';
+  const scriptsNavLabel = unlocked.rivals || unlocked.connections ? 'สคริปต์/สาย' : unlocked.rdLab ? 'สคริปต์/วิจัย' : 'สคริปต์';
 
   root.innerHTML = `
     <header class="top-hud">

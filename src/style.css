@@ -498,14 +498,14 @@ html, body {
   overflow: hidden;
 }
 
-/* Floating + / - Zoom Controls (Paper Mall style, top-right over sky) */
+/* Floating + / - Zoom Controls (horizontal top-right over sky so it never covers roof crown) */
 .stage-zoom-float {
   position: absolute;
-  top: 8px;
+  top: 6px;
   right: 8px;
   z-index: 8;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 6px;
 }
 
@@ -561,15 +561,30 @@ html, body {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 6px 8px 6px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
   gap: 0;
 }
 
-.building-frame {
+.building-stack {
   margin-top: auto;
+  padding-top: 54px;
+  width: 100%;
+  transform-origin: top center;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.building-stack.zoom-out {
+  transform: scale(0.92);
+}
+
+.building-frame {
+  margin-top: 0;
+  padding: 0 8px;
   transform-origin: top center;
   display: flex;
   flex-direction: column;
@@ -1603,7 +1618,7 @@ html, body {
 .building-frame.tier-2,
 .building-frame.tier-3 {
   background: transparent;
-  padding: 0;
+  padding: 0 8px;
   border: none;
   border-radius: 0;
   overflow: visible;
@@ -1937,15 +1952,22 @@ a.btn {
   font-family: var(--font-main);
 }
 
-/* v1.4.1 Full-Width Paper Mall Street Telemetry (100% edge-to-edge, pointer-events: none ALWAYS enforced) */
+/* v1.4.3 Full-Width Paper Mall Street Telemetry with overflow: visible so tall streetlamps rise naturally alongside F1 */
 .street-layer {
+  position: relative;
+  z-index: 4;
   width: 100%;
   padding: 0;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   pointer-events: none;
-  overflow: hidden;
+  overflow: visible;
+  border-top: 3px solid var(--ink);
+}
+
+.street-layer.has-basement {
+  border-bottom: 2px solid #1C1612;
 }
 
 .street-svg {
@@ -1954,8 +1976,68 @@ a.btn {
   height: auto;
   aspect-ratio: 360 / 76;
   max-height: 84px;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
+}
+
+/* v1.4.2 Underground Soil Cross-Section & B1 Basement Frame (below street level) */
+.underground-zone {
+  width: 100%;
+  background-color: #2C241E;
+  background-image:
+    repeating-linear-gradient(
+      180deg,
+      rgba(58, 48, 40, 0.36) 0px,
+      rgba(58, 48, 40, 0.36) 10px,
+      rgba(34, 27, 22, 0.36) 10px,
+      rgba(34, 27, 22, 0.36) 22px
+    );
+  padding: 0 0 10px;
+  border-bottom: 4px solid #1E1713;
+}
+
+.underground-strata-svg {
+  display: block;
+  width: 100%;
+  height: 11px;
+  pointer-events: none;
+}
+
+.underground-soil-seam {
+  width: 100%;
+  height: 7px;
+  background: linear-gradient(180deg, #4B3C30 0%, #3A3028 55%, #2C241E 100%);
+  border-top: 1px solid #5E4C3E;
+  border-bottom: 2px solid #1F1814;
+}
+
+.underground-frame {
+  padding: 4px 8px 0;
+}
+
+.underground-frame .floor-row.floor-b1 {
+  border-top: 3px solid #1F1814;
+  border-left: 3px solid #1F1814;
+  border-right: 3px solid #1F1814;
+  border-bottom: 4px solid #1F1814;
+  background: #3A3028;
+  box-shadow: 0 0 0 2px #4A3E35, inset 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+/* Fixed Street Status Caption Bar (pinned below stage, never overlaps B1) */
+.street-caption-bar {
+  flex-shrink: 0;
+  width: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.street-caption-bar.heat-mid .street-caption {
+  background: #4B3F2F;
+}
+
+.street-caption-bar.heat-high .street-caption {
+  background: #5C2620;
 }
 
 @media (max-height: 660px) {
