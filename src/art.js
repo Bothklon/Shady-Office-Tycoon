@@ -78,7 +78,7 @@ export function renderBuildingCrownSvg(tier, bossName = 'บอสใหญ่',
         <rect x="206" y="56" width="22" height="6" fill="#EFE8D8"/>
         <rect x="250" y="56" width="22" height="6" fill="#EFE8D8"/>
         <rect x="294" y="56" width="22" height="6" fill="#EFE8D8"/>
-        <text x="18" y="52" fill="#F8F3E6" font-size="12" font-weight="700">ตึกแถวเก่า (Tier 1)</text>
+        <text x="18" y="52" fill="#F8F3E6" font-size="12" font-weight="700">ตึกแถวเก่า (ระดับ 1)</text>
         <text x="342" y="52" text-anchor="end" fill="#E8C684" font-size="12" font-weight="700">${safeBoss}</text>
       </svg>
     `;
@@ -117,7 +117,7 @@ export function renderBuildingCrownSvg(tier, bossName = 'บอสใหญ่',
         <!-- Suburban Office Fascia -->
         <rect x="4" y="34" width="352" height="30" rx="3" fill="#2E3B3E" stroke="#221F1D" stroke-width="2"/>
         <rect x="4" y="34" width="352" height="6" fill="#2A9D8F"/>
-        <text x="16" y="54" fill="#F8F3E6" font-size="12" font-weight="700">ออฟฟิศชานเมือง (Tier 2)</text>
+        <text x="16" y="54" fill="#F8F3E6" font-size="12" font-weight="700">ออฟฟิศชานเมือง (ระดับ 2)</text>
         <text x="344" y="54" text-anchor="end" fill="#9BD7CE" font-size="12" font-weight="700">${safeBoss}</text>
       </svg>
     `;
@@ -152,7 +152,7 @@ export function renderBuildingCrownSvg(tier, bossName = 'บอสใหญ่',
       <rect x="4" y="36" width="352" height="32" rx="3" fill="#28222D" stroke="#221F1D" stroke-width="2"/>
       <rect x="6" y="38" width="348" height="5" fill="#D98E2B"/>
       <rect x="6" y="61" width="348" height="4" fill="#6D597A"/>
-      <text x="16" y="55" fill="#F8F3E6" font-size="12" font-weight="700">ตึกหรูชายแดน (Tier 3)</text>
+      <text x="16" y="55" fill="#F8F3E6" font-size="12" font-weight="700">ตึกหรูชายแดน (ระดับ 3)</text>
       <text x="344" y="55" text-anchor="end" fill="#F2C879" font-size="12" font-weight="700">${safeBoss}</text>
     </svg>
   `;
@@ -2817,10 +2817,10 @@ export function renderRdLabDioramaSvg({ level = 1, lit = true } = {}) {
     pmK(pmR(2, 2, 144, 14), lit ? '#363029' : '#2D2B28', 1.1) +
     pmF(pmR(2, 3, 144, 2.5), '#FFFDF7', 'opacity="0.14"') +
     pmL('M2 16h144', lit ? '#FFE066' : '#7A746C', 1.6) +
-    pmSign('วิจัยมุก R&D', '#292520', 88, '#FFE066', lv, lit, rdBadgeIcon);
+    pmSign('ห้องวิจัยมุก', '#292520', 88, '#FFE066', lv, lit, rdBadgeIcon);
 
   return `
-    <svg class="room-art-svg is-diorama" viewBox="0 0 148 102" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="ห้องวิจัยมุก R&D เลเวล ${lv}">
+    <svg class="room-art-svg is-diorama" viewBox="0 0 148 102" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="ห้องวิจัยมุก เลเวล ${lv}">
       <g class="layer-back">${layerBack}</g>
       <g class="layer-mid">${layerMid}</g>
       <g class="layer-front">${pmGlass()}${frontPlanners}${basementFascia}</g>
@@ -3219,7 +3219,7 @@ export function renderStreetSceneSvg(heat) {
   if (h >= 80) {
     return {
       cls: 'heat-high',
-      caption: 'Heat 80%+ · รถสายตรวจจอดเปิดไฟไซเรนตรวจพื้นที่หน้าตึก',
+      caption: 'ความเสี่ยง 80%+ · รถสายตรวจจอดเปิดไฟไซเรนตรวจพื้นที่หน้าตึก',
       svg: `
         <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
           ${streetBase('#9B9082', '#312F2E', '#C84637', '#E8B84A', '#FFD394')}
@@ -3230,7 +3230,7 @@ export function renderStreetSceneSvg(heat) {
             <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="${PM_CREAM}" stroke="${PM_CREAM}" stroke-width="4" stroke-linejoin="round"/>
             <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="#F8F3E6" stroke="${PM_INK}" stroke-width="1.8" stroke-linejoin="round"/>
             <rect x="4" y="25" width="130" height="6.5" fill="#B8362C"/>
-            <text x="68" y="30.2" text-anchor="middle" fill="#FFFDF7" font-size="6.2" font-weight="800">POLICE · สายตรวจ</text>
+            <text x="68" y="30.2" text-anchor="middle" fill="#FFFDF7" font-size="6.2" font-weight="800">สายตรวจ</text>
             <polygon points="30,9 58,9 58,18 18,18" fill="#414B5C" stroke="${PM_INK}" stroke-width="1.2"/>
             <polygon points="64,9 93,9 108,18 64,18" fill="#414B5C" stroke="${PM_INK}" stroke-width="1.2"/>
             <path d="M36 9h5l-6 9h-5zM74 9h5l-6 9h-5z" fill="#FFFDF7" opacity="0.25"/>
@@ -3263,7 +3263,7 @@ export function renderStreetSceneSvg(heat) {
   if (h >= 50) {
     return {
       cls: 'heat-mid',
-      caption: 'Heat 50–79% · รถตู้ติดฟิล์มดำจอดนิ่งหน้าตึก + แสงแฟลชเพจแฉ',
+      caption: 'ความเสี่ยง 50–79% · รถตู้ติดฟิล์มดำจอดนิ่งหน้าตึก + แสงแฟลชเพจแฉ',
       svg: `
         <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
           ${streetBase('#A89D8D', '#3B3835', '#D98E2B', '#EFE8D8', '#FFE49E')}
@@ -3312,7 +3312,7 @@ export function renderStreetSceneSvg(heat) {
   // Heat 0-49%: Calm empty shophouse street (no vehicles, no pedestrians — event-only street telemetry)
   return {
     cls: '',
-    caption: 'Heat ปกติ · ถนนหน้าตึกเงียบสงบดี ไม่มีเหตุผิดปกติ',
+    caption: 'ความเสี่ยงปกติ · ถนนหน้าตึกเงียบสงบดี ไม่มีเหตุผิดปกติ',
     svg: `
       <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
         ${streetBase('#B8AD9B', '#46433F', '#7A7268', '#EFE8D8')}

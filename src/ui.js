@@ -56,6 +56,20 @@ export function fmtFull(n) {
   return Math.round(Number(n) || 0).toLocaleString('en-US');
 }
 
+function floorFromKey(roomKey) {
+  return String(roomKey || '').split('_')[0] || '';
+}
+
+function formatRoomSlotLabel(state, roomKey) {
+  if (!roomKey) return 'ว่าง';
+  const room = state.rooms?.[roomKey];
+  const floor = floorFromKey(roomKey);
+  if (room && ROOMS[room.type]) {
+    return `${ROOMS[room.type].name} (ชั้น ${floor})`;
+  }
+  return floor ? `ชั้น ${floor}` : 'ว่าง';
+}
+
 function getStreetTelemetry(heat) {
   if (heat >= 80) {
     return {
@@ -266,7 +280,7 @@ function renderBuildingStage(state, uiState) {
             >
               <div class="room-art-wrap">${renderEmptySlotSvg(canPlaceHere)}</div>
               <span class="room-name">${canPlaceHere ? 'วางที่นี่' : 'ช่องว่าง'}</span>
-              <span class="room-meta">${key}</span>
+              <span class="room-meta">ชั้น ${floor}</span>
             </button>
           `;
         })
@@ -396,7 +410,7 @@ function renderStaffModal(state, uiState, unlocked, badges) {
         </div>
         ${
           state.staff.length === 0
-            ? '<div class="muted-text">ยังไม่มีลูกน้องในทีม กดจ้างใหม่เพื่อเพิ่มประสิทธิภาพห้องปฏิบัติการ</div>'
+            ? '<div class="muted-text">ยังไม่มีลูกน้องในทีม กดจ้างใหม่เพื่อเพิ่มประสิทธิภาพห้องสายเทา</div>'
             : ''
         }
         ${state.staff
@@ -424,12 +438,12 @@ function renderStaffModal(state, uiState, unlocked, badges) {
                       <strong>${escapeHtml(m.name)} · Lv.${m.skill}</strong>
                       <span class="tag-pill trait-pill">${escapeHtml(tDef?.name || m.trait)}</span>
                     </div>
-                    <div class="muted-text">${escapeHtml(tDef?.desc || '')} · ห้อง: ${m.roomKey || 'ว่าง'} · เงินเดือน ${fmtFull(m.salary)}</div>
+                    <div class="muted-text">${escapeHtml(tDef?.desc || '')} · ห้อง: ${escapeHtml(formatRoomSlotLabel(state, m.roomKey))} · เงินเดือน ${fmtFull(m.salary)}</div>
                   </div>
                 </div>
                 <div class="num">
                   <div class="row-between">
-                    <span class="muted-text">ความภักดี (Loyalty)</span>
+                    <span class="muted-text">ความภักดี</span>
                     <strong>${loyaltyPct}%${loyaltyPct < 35 && unlocked.snitchSystem ? ' · เสี่ยงเป็นหนอน!' : ''}</strong>
                   </div>
                   <div class="meter-track">
@@ -441,7 +455,7 @@ function renderStaffModal(state, uiState, unlocked, badges) {
                   confirming
                     ? `<div class="section-box">
                         <strong>เลือกวิธีไล่ออก / สอบสวน ${escapeHtml(m.name)}:</strong>
-                        <div class="muted-text">ถ้าเป็นหนอนจริง: Heat -15 | ถ้าจับผิดคน: ขวัญทีม -20</div>
+                        <div class="muted-text">ถ้าเป็นหนอนจริง: ความเสี่ยง -15 | ถ้าจับผิดคน: ขวัญทีม -20</div>
                         <button
                           type="button"
                           class="btn btn-amber btn-block"
@@ -459,7 +473,7 @@ function renderStaffModal(state, uiState, unlocked, badges) {
                           data-staff-id="${m.id}"
                           data-hush="0"
                         >
-                          ไล่ออกไม่จ่าย (เสี่ยงโดนแฉ +10 Heat)
+                          ไล่ออกไม่จ่าย (เสี่ยงโดนแฉ ความเสี่ยง +10)
                         </button>
                         <button type="button" class="btn btn-block" data-action="cancel-fire-staff">
                           ยกเลิก
@@ -469,7 +483,7 @@ function renderStaffModal(state, uiState, unlocked, badges) {
                         ${
                           !m.roomKey && emptyOps.length > 0
                             ? `<button type="button" class="btn btn-primary" data-action="assign-staff" data-staff-id="${m.id}" data-room-key="${emptyOps[0][0]}">
-                                ส่งเข้า ${emptyOps[0][0]}
+                                ส่งเข้า ${escapeHtml(formatRoomSlotLabel(state, emptyOps[0][0]))}
                               </button>`
                             : ''
                         }
@@ -511,8 +525,8 @@ function renderStaffModal(state, uiState, unlocked, badges) {
 
     bodyHtml = `
       <div class="section-box">
-        <h3 class="section-title">คลังทรัพยากร & ตลาดมืด (Tier 2+)</h3>
-        <div class="muted-text">ถ้าซิม รายชื่อ หรือบัญชีม้าหมด ห้องปฏิบัติการจะหยุดทำงานทันที</div>
+        <h3 class="section-title">คลังทรัพยากร & ตลาดมืด (ระดับ 2+)</h3>
+        <div class="muted-text">ถ้าซิมผี รายชื่อ หรือบัญชีม้าหมด ห้องสายเทาจะหยุดทำงานทันที</div>
         ${resItems
           .map(
             (item) => `
@@ -543,7 +557,7 @@ function renderStaffModal(state, uiState, unlocked, badges) {
 
     bodyHtml = `
       <div class="section-box num">
-        <h3 class="section-title">กู้นอกระบบ (Anti-Softlock)</h3>
+        <h3 class="section-title">กู้นอกระบบ</h3>
         <div class="row-between">
           <span>หนี้คงค้าง (ดอกเบี้ย 10%/เดือน)</span>
           <strong>${fmtFull(state.debt)} / ${fmtFull(ECONOMY.MAX_DEBT)}</strong>
@@ -572,7 +586,7 @@ function renderStaffModal(state, uiState, unlocked, badges) {
                   return `
                     <div class="item-card num">
                       <div class="row-between">
-                        <strong>${escapeHtml(def.name)} (${k})</strong>
+                        <strong>${escapeHtml(def.name)} (ชั้น ${floorFromKey(k)})</strong>
                         <span>คืน +${fmtFull(refund)} เทา</span>
                       </div>
                       <button type="button" class="btn btn-danger btn-block" data-action="demolish-room" data-room-key="${k}">
@@ -617,7 +631,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
     unlocked.connections || unlocked.rivals
       ? `<div class="modal-tabs" role="tablist">
           <button type="button" class="tab-btn ${activeTab === 'scripts' ? 'is-active' : ''}" data-action="set-scripts-tab" data-tab="scripts">
-            ${unlocked.rdLab ? 'สคริปต์/R&D' : 'สคริปต์'}
+            ${unlocked.rdLab ? 'สคริปต์/ห้องวิจัย' : 'สคริปต์'}
             ${badges.details.staleScript ? '<span class="nav-dot" aria-label="สคริปต์เก่า"></span>' : ''}
           </button>
           ${
@@ -667,7 +681,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
       </div>
 
       <div class="section-box">
-        <h3 class="section-title">สคริปต์ & ความสดใหม่ (Freshness)</h3>
+        <h3 class="section-title">สคริปต์ & ความสดของมุก</h3>
         ${basicScripts
           .map((sc) => {
             const owned = state.scripts[sc.id];
@@ -685,7 +699,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                     </div>
                   </div>
                   <div class="meter-track"><div class="meter-fill ${barCls}" style="width: ${fresh}%;"></div></div>
-                  <div class="muted-text">รายได้ x${sc.incomeMult} · Heat x${sc.heatMult}${fresh < 30 ? ' · มุกเก่าแล้ว! สลับสคริปต์พักไว้' : ''}</div>
+                  <div class="muted-text">รายได้ x${sc.incomeMult} · ความเสี่ยง x${sc.heatMult}${fresh < 30 ? ' · มุกเก่าแล้ว! สลับสคริปต์พักไว้' : ''}</div>
                 </div>
               `;
             }
@@ -695,7 +709,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                   <strong>${escapeHtml(sc.name)}</strong>
                   <span>${fmtFull(sc.unlockCost)} เทา</span>
                 </div>
-                <div class="muted-text">รายได้ x${sc.incomeMult} · Heat x${sc.heatMult}</div>
+                <div class="muted-text">รายได้ x${sc.incomeMult} · ความเสี่ยง x${sc.heatMult}</div>
                 <button
                   type="button"
                   class="btn btn-primary btn-block"
@@ -715,8 +729,8 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
         unlocked.rdLab
           ? `<div class="section-box">
               <div class="row-between">
-                <h3 class="section-title">ห้อง R&D ผสมสคริปต์ใหม่</h3>
-                <span class="tag-pill ${hasRdLab ? 'is-ok' : 'is-warn'}">${hasRdLab ? 'มีห้อง R&D' : 'ยังไม่มีห้อง R&D'}</span>
+                <h3 class="section-title">ห้องวิจัยผสมสคริปต์ใหม่</h3>
+                <span class="tag-pill ${hasRdLab ? 'is-ok' : 'is-warn'}">${hasRdLab ? 'มีห้องวิจัย' : 'ยังไม่มีห้องวิจัย'}</span>
               </div>
               ${
                 state.rdQueue
@@ -732,18 +746,18 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                     return `
                       <div class="item-card num">
                         <div class="row-between">
-                          <strong>${escapeHtml(sc.name)} (R&D)</strong>
+                          <strong>${escapeHtml(sc.name)} (วิจัย)</strong>
                           <span class="tag-pill ${fresh < 30 ? 'is-danger' : 'is-ok'}">สดใหม่ ${fresh}%</span>
                         </div>
                         <div class="meter-track"><div class="meter-fill ${barCls}" style="width: ${fresh}%;"></div></div>
-                        <div class="muted-text">รายได้ x${sc.incomeMult} · Heat x${sc.heatMult}</div>
+                        <div class="muted-text">รายได้ x${sc.incomeMult} · ความเสี่ยง x${sc.heatMult}</div>
                       </div>
                     `;
                   }
 
                   const reqParts = [];
                   let prereqOk = hasRdLab;
-                  if (!hasRdLab) reqParts.push('ห้อง R&D (B1)');
+                  if (!hasRdLab) reqParts.push('ห้องวิจัย (ชั้น B1)');
                   if (sc.requiresScript && !state.scripts[sc.requiresScript]?.unlocked) {
                     prereqOk = false;
                     reqParts.push(`สคริปต์ ${SCRIPTS[sc.requiresScript].name}`);
@@ -763,7 +777,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                         <strong>${escapeHtml(sc.name)}</strong>
                         <span>${fmtFull(sc.craftCost)} เทา</span>
                       </div>
-                      <div class="muted-text">รายได้ x${sc.incomeMult} · Heat x${sc.heatMult}${reqParts.length ? ` · ขาด: ${reqParts.join(', ')}` : ' · เงื่อนไขครบ!'}</div>
+                      <div class="muted-text">รายได้ x${sc.incomeMult} · ความเสี่ยง x${sc.heatMult}${reqParts.length ? ` · ขาด: ${reqParts.join(', ')}` : ' · เงื่อนไขครบ!'}</div>
                       <button
                         type="button"
                         class="btn btn-amber btn-block"
@@ -771,7 +785,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                         data-script-id="${sc.id}"
                         ${!prereqOk || state.rdQueue || state.dirtyCash < sc.craftCost ? 'disabled' : ''}
                       >
-                        ผสมสคริปต์ใน R&D (2 สัปดาห์)
+                        ผสมสคริปต์ในห้องวิจัย (2 สัปดาห์)
                       </button>
                     </div>
                   `;
@@ -784,7 +798,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
   } else if (activeTab === 'connections') {
     bodyHtml = `
       <div class="section-box">
-        <h3 class="section-title">สายสัมพันธ์ใต้ดิน (Connections)</h3>
+        <h3 class="section-title">สายสัมพันธ์ใต้ดิน</h3>
         ${Object.values(CONNECTIONS)
           .map((c) => {
             const owned = Boolean(state.connections[c.id]);
@@ -801,7 +815,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                     ? `<div class="status-msg">${
                         state.raidAlertWeeks > 0
                           ? `เตือนด่วน! ตำรวจจะบุกในอีก ${state.raidAlertWeeks} สัปดาห์`
-                          : 'สายข่าวเฝ้าระวังอยู่ จะแจ้งเตือนบน HUD ล่วงหน้า 2 สัปดาห์เมื่อ Heat แตะ 100%'
+                          : 'สายข่าวเฝ้าระวังอยู่ จะแจ้งเตือนด้านบนล่วงหน้า 2 สัปดาห์เมื่อความเสี่ยงแตะ 100%'
                       }</div>`
                     : ''
                 }
@@ -814,7 +828,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                         data-conn="${c.id}"
                         ${lockedByTier || state.dirtyCash < c.cost ? 'disabled' : ''}
                       >
-                        ${lockedByTier ? 'ปลดล็อกที่ Tier 3 (ปี 3)' : `จ้างสายสัมพันธ์ (${fmtFull(c.cost)} เทา)`}
+                        ${lockedByTier ? 'ปลดล็อกที่ระดับ 3 (ปี 3)' : `จ้างสายสัมพันธ์ (${fmtFull(c.cost)} เทา)`}
                       </button>`
                     : c.id === 'pageAdmin'
                     ? `<button
@@ -825,8 +839,8 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                       >
                         ${
                           (state.pageAdminCooldown || 0) > 0
-                            ? `ปั่นข่าวกลบกระแส (คูลดาวน์ ${state.pageAdminCooldown} สัปดาห์)`
-                            : `ปั่นข่าวลด Heat -15 (${fmtFull(ECONOMY.PAGE_ADMIN_SPIN_COST)} เทา)`
+                            ? `ปั่นข่าวกลบกระแส (พักใช้ ${state.pageAdminCooldown} สัปดาห์)`
+                            : `ปั่นข่าวลดความเสี่ยง -15 (${fmtFull(ECONOMY.PAGE_ADMIN_SPIN_COST)} เทา)`
                         }
                       </button>`
                     : ''
@@ -841,8 +855,8 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
     // Rivals Tab (Tier 3)
     bodyHtml = `
       <div class="section-box">
-        <h3 class="section-title">แก๊งคู่แข่ง (Rivals · Tier 3)</h3>
-        <div class="muted-text">ถ้าความแค้นคู่แข่งแตะ 80%+ จะแอบปล่อยข่าวป่วนให้ Heat เราพุ่ง</div>
+        <h3 class="section-title">แก๊งคู่แข่ง (ระดับ 3)</h3>
+        <div class="muted-text">ถ้าความแค้นคู่แข่งแตะ 80%+ จะแอบปล่อยข่าวป่วนให้ความเสี่ยงเราพุ่ง</div>
         ${
           state.rivals.length === 0
             ? '<div class="muted-text">ยังไม่มีแก๊งคู่แข่งในพื้นที่</div>'
@@ -894,7 +908,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
     <div class="modal-backdrop">
       <div class="modal-card">
         <div class="modal-header">
-          <h2>${unlocked.rivals ? 'สคริปต์ · สายสัมพันธ์ · คู่แข่ง' : unlocked.rdLab ? 'สคริปต์ & ห้อง R&D' : 'สคริปต์ & เร่งยอด'}</h2>
+          <h2>${unlocked.rivals ? 'สคริปต์ · สายสัมพันธ์ · คู่แข่ง' : unlocked.rdLab ? 'สคริปต์ & ห้องวิจัย' : 'สคริปต์ & เร่งยอด'}</h2>
           <button type="button" class="btn modal-close-btn" data-action="close-modal">ปิด</button>
         </div>
         ${tabsHtml}
@@ -920,9 +934,9 @@ const TUTORIAL_CARDS = [
   },
   {
     badge: '2 · เอาตัวรอด',
-    title: 'คุมเกจ Heat หนีตำรวจ',
+    title: 'คุมความเสี่ยงหนีตำรวจ',
     bodyHtml:
-      'ปั่นงานหนักเกินไปเกจ <strong>Heat</strong> จะพุ่ง! ทะลุ 50% เพจแฉเริ่มจับตา ทะลุ 80% สายตรวจลงพื้นที่ — สร้างห้องชั้นใต้ดิน <strong>B1</strong> หรือพักงานเพื่อลด Heat'
+      'ปั่นงานหนักเกินไปเกจ<strong>ความเสี่ยง</strong>จะพุ่ง! ทะลุ 50% เพจแฉเริ่มจับตา ทะลุ 80% สายตรวจลงพื้นที่ — สร้างห้องชั้นใต้ดิน <strong>B1</strong> หรือพักงานเพื่อลดความเสี่ยง'
   },
   {
     badge: '3 · บริหารทีม',
@@ -964,7 +978,7 @@ function renderTutorialIllustration(step) {
     return `
       <svg class="tutorial-art-svg" viewBox="0 0 280 96" aria-hidden="true">
         <rect x="0" y="0" width="280" height="96" rx="10" fill="#F6EFE2" />
-        <text x="18" y="24" font-size="11" font-weight="700" fill="#3A322C">เกจ Heat ความเสี่ยง</text>
+        <text x="18" y="24" font-size="11" font-weight="700" fill="#3A322C">เกจความเสี่ยง</text>
         <rect x="18" y="32" width="244" height="16" rx="8" fill="#DDD2BE" />
         <rect x="18" y="32" width="110" height="16" rx="8" fill="#3C8D62" />
         <rect x="116" y="32" width="76" height="16" fill="#D98324" />
@@ -976,7 +990,7 @@ function renderTutorialIllustration(step) {
         <rect x="182" y="58" width="82" height="24" rx="6" fill="#F9D9D5" stroke="#B63A2B" stroke-width="1.2" />
         <text x="223" y="74" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8C261B">80% สายตรวจ</text>
         <rect x="16" y="58" width="70" height="24" rx="6" fill="#2B5B58" />
-        <text x="51" y="74" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFDF7">B1 ลด Heat</text>
+        <text x="51" y="74" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFDF7">B1 ลดเสี่ยง</text>
       </svg>
     `;
   }
@@ -1141,15 +1155,15 @@ function renderModal(state, uiState, unlocked, badges) {
   if (state.ending) {
     const info = {
       A_RETIRED: {
-        title: 'Ending A: ตำนานสายเทา (เกษียณสำเร็จ)',
+        title: 'ฉากจบ 1: ตำนานสายเทา (เกษียณสำเร็จ)',
         desc: 'คุณปั้นเงินครบ 5,000,000 บาทและล้างมือในอ่างทองคำได้ก่อนตำรวจจะสาวถึงตัว!'
       },
       C_LEGIT: {
-        title: 'Ending C: กลับใจเป็นนักธุรกิจสุจริต',
-        desc: 'ร้านบังหน้าชั้น F1 ดันขายดีจนรายได้สุจริตแซงเงินฟอก คุณกลายเป็นเจ้าของแฟรนไชส์ซักรีด-ชานมตัวจริง!'
+        title: 'ฉากจบ 3: กลับใจเป็นนักธุรกิจหน้าร้าน',
+        desc: 'ร้านบังหน้าชั้น F1 ดันขายดีจนรายได้หน้าร้านแซงเงินฟอก คุณกลายเป็นเจ้าของแฟรนไชส์ซักรีด-ชานมตัวจริง!'
       },
       B_ARRESTED: {
-        title: 'Ending B: กินข้าวแดง (จบเกม)',
+        title: 'ฉากจบ 2: กินข้าวแดง (จบเกม)',
         desc: 'แผนสะดุดก่อนถึงฝั่งฝัน เกจตำรวจทะลุหรือเวลา 5 ปีหมดลงโดยเงินยังไม่ถึง 5,000,000 บาท'
       }
     }[state.ending];
@@ -1207,10 +1221,10 @@ function renderModal(state, uiState, unlocked, badges) {
                 <div class="row-between"><span>หนี้นอกระบบ</span><strong>${fmtFull(state.debt)} / ${fmtFull(ECONOMY.MAX_DEBT)}</strong></div>
               </div>
               <button type="button" class="btn btn-amber btn-block" data-action="resolve-raid" data-choice="bribe" ${state.dirtyCash < bribeCost ? 'disabled' : ''}>
-                จ่ายส่วย (${fmtFull(bribeCost)} เทา → Heat 50%)
+                จ่ายส่วย (${fmtFull(bribeCost)} เทา → ความเสี่ยง 50%)
               </button>
               <button type="button" class="btn btn-primary btn-block" data-action="resolve-raid" data-choice="relocate" ${state.dirtyCash < relocCost ? 'disabled' : ''}>
-                ทุบหม้อข้าวย้ายฐานหนี (${fmtFull(relocCost)} เทา → Heat 15%)
+                ทุบหม้อข้าวย้ายฐานหนี (${fmtFull(relocCost)} เทา → ความเสี่ยง 15%)
               </button>
               ${
                 canLoan && state.dirtyCash < Math.min(bribeCost, relocCost)
@@ -1227,7 +1241,7 @@ function renderModal(state, uiState, unlocked, badges) {
                   : ''
               }
               <button type="button" class="btn btn-danger btn-block" data-action="resolve-raid" data-choice="surrender">
-                ยอมจำนน (จบเกม Ending B)
+                ยอมจำนน (จบเกม · ฉากจบ 2)
               </button>
             </div>
           </div>
@@ -1332,11 +1346,11 @@ function renderModal(state, uiState, unlocked, badges) {
             ${
               nextTier
                 ? `<div class="section-box accent-card accent-amber num">
-                    <h3 class="section-title">ย้ายขึ้นตึกใหม่ → ${escapeHtml(nextTier.name)} (Tier ${nextTier.tier})</h3>
+                    <h3 class="section-title">ย้ายขึ้นตึกใหม่ → ${escapeHtml(nextTier.name)} (ระดับ ${nextTier.tier})</h3>
                     <div>ใช้เงิน ${fmtFull(nextTier.upgradeCleanCost)} บาท ${tier3LockedByYear ? '· ปลดล็อกปีที่ 3 (สัปดาห์ 97)' : ''}</div>
                     <div class="muted-text">${
                       nextTier.tier === 2
-                        ? 'ปลดล็อกชั้น B1 + F3, คลังทรัพยากร, ห้อง R&D และระบบหนอนบ่อนไส้'
+                        ? 'ปลดล็อกชั้น B1 + F3, คลังทรัพยากร, ห้องวิจัย และระบบหนอนบ่อนไส้'
                         : 'ปลดล็อกชั้น F4, ห้องบอต AI, สายสัมพันธ์ และแก๊งคู่แข่ง'
                     }</div>
                     <button
@@ -1345,25 +1359,25 @@ function renderModal(state, uiState, unlocked, badges) {
                       data-action="upgrade-building"
                       ${state.cleanCash < nextTier.upgradeCleanCost || tier3LockedByYear ? 'disabled' : ''}
                     >
-                      ย้ายขึ้น Tier ${nextTier.tier} (${fmtFull(nextTier.upgradeCleanCost)} บาท)
+                      ย้ายขึ้นระดับ ${nextTier.tier} (${fmtFull(nextTier.upgradeCleanCost)} บาท)
                     </button>
                   </div>`
-                : '<div class="section-box accent-card accent-teal"><strong>อัปเกรดตึกสูงสุด (Tier 3) แล้ว</strong></div>'
+                : '<div class="section-box accent-card accent-teal"><strong>อัปเกรดตึกสูงสุด (ระดับ 3) แล้ว</strong></div>'
             }
 
             <div class="section-box accent-card accent-danger num">
               <div class="row-between">
                 <h3 class="section-title">ทุบหม้อข้าวย้ายฐานหนีตำรวจ</h3>
-                <span class="tag-pill ${state.heat >= 80 ? 'is-danger' : ''}">Heat ${Math.round(state.heat)}%</span>
+                <span class="tag-pill ${state.heat >= 80 ? 'is-danger' : ''}">ความเสี่ยง ${Math.round(state.heat)}%</span>
               </div>
-              <div class="muted-text">รีเซ็ต Heat เหลือ 15% ทันที (ขวัญทีม -8)${state.connections.relocator ? ' · ลด 30% จากนายหน้า!' : ''}</div>
+              <div class="muted-text">ลดความเสี่ยงเหลือ 15% ทันที (ขวัญทีม -8)${state.connections.relocator ? ' · ลด 30% จากนายหน้า!' : ''}</div>
               <button
                 type="button"
                 class="btn btn-danger btn-block"
                 data-action="relocate-base"
                 ${state.dirtyCash < relocCost ? 'disabled' : ''}
               >
-                ทุบหม้อข้าวย้ายฐาน (${fmtFull(relocCost)} เทา → Heat 15%)
+                ทุบหม้อข้าวย้ายฐาน (${fmtFull(relocCost)} เทา → ความเสี่ยง 15%)
               </button>
             </div>
 
@@ -1380,9 +1394,9 @@ function renderModal(state, uiState, unlocked, badges) {
                       : '<span class="floor-badge floor-badge-b1">ชั้น B1</span>';
                   const detail =
                     r.zone === 'front'
-                      ? `ฟอก ${fmtCompact(r.cleanCap)}/ส. · สุจริต ${fmtCompact(r.legitIncome)}`
+                      ? `ฟอก ${fmtCompact(r.cleanCap)}/ส. · หน้าร้าน ${fmtCompact(r.legitIncome)}`
                       : r.zone === 'ops'
-                      ? `ฐาน ${fmtCompact(r.baseIncome)}/ส. · Heat +${r.baseHeat}`
+                      ? `ฐาน ${fmtCompact(r.baseIncome)}/ส. · ความเสี่ยง +${r.baseHeat}`
                       : 'ห้องสนับสนุนชั้นใต้ดิน';
                   return `
                     <div class="item-card room-build-card">
@@ -1433,7 +1447,7 @@ function renderModal(state, uiState, unlocked, badges) {
       const legit = getRoomLegitIncome(state, key);
       zoneControls = `
         <div class="section-box num">
-          <div class="row-between"><span>รายได้สุจริต/สัปดาห์</span><strong>${fmtFull(legit)} บาท</strong></div>
+          <div class="row-between"><span>รายได้หน้าร้าน/สัปดาห์</span><strong>${fmtFull(legit)} บาท</strong></div>
           <div class="row-between"><span>เพดานฟอกเนียน</span><strong>${fmtFull(cap)} / สัปดาห์</strong></div>
           <div class="row-between"><span>เป้าฟอกปัจจุบัน</span><strong>${fmtFull(room.launderTarget)} / สัปดาห์</strong></div>
           <div class="btn-row">
@@ -1479,7 +1493,7 @@ function renderModal(state, uiState, unlocked, badges) {
             data-action="shredder-burn"
             ${cd > 0 ? 'disabled' : ''}
           >
-            ${cd > 0 ? `เผาหลักฐานฉุกเฉิน (คูลดาวน์ ${cd} สัปดาห์)` : 'เผาหลักฐานฉุกเฉิน (ลด Heat -12)'}
+            ${cd > 0 ? `เผาหลักฐานฉุกเฉิน (พักใช้ ${cd} สัปดาห์)` : 'เผาหลักฐานฉุกเฉิน (ลดความเสี่ยง -12)'}
           </button>
         </div>
       `;
@@ -1488,7 +1502,7 @@ function renderModal(state, uiState, unlocked, badges) {
     return `
       <div class="modal-backdrop">
         <div class="modal-card">
-          ${closeHeader(`${def.name} (${key} · Lv.${room.level})`)}
+          ${closeHeader(`${def.name} (ชั้น ${floorFromKey(key)} · Lv.${room.level})`)}
           <div class="modal-body">
             ${zoneControls}
             <div class="btn-row">
@@ -1527,9 +1541,9 @@ function renderModal(state, uiState, unlocked, badges) {
   if (uiState.modal === 'codex') {
     const unlockedEndings = new Set(state.codex.endingsUnlocked || []);
     const endingsCatalog = [
-      { id: 'A_RETIRED', code: 'Ending A', label: 'ตำนานสายเทา' },
-      { id: 'C_LEGIT', code: 'Ending C', label: 'กลับใจสุจริต' },
-      { id: 'B_ARRESTED', code: 'Ending B', label: 'กินข้าวแดง' }
+      { id: 'A_RETIRED', code: 'ฉากจบ 1', label: 'ตำนานสายเทา' },
+      { id: 'B_ARRESTED', code: 'ฉากจบ 2', label: 'กินข้าวแดง' },
+      { id: 'C_LEGIT', code: 'ฉากจบ 3', label: 'กลับใจหน้าร้าน' }
     ];
     return `
       <div class="modal-backdrop">
@@ -1585,13 +1599,13 @@ function renderModal(state, uiState, unlocked, badges) {
             }
 
             <div class="section-box">
-              <h3 class="section-title">ระบบเสียง (Web Audio)</h3>
+              <h3 class="section-title">ระบบเสียง</h3>
               <div class="btn-row">
                 <button type="button" class="btn ${audio.sfx ? 'btn-primary' : ''}" data-action="toggle-sfx">
-                  SFX: ${audio.sfx ? 'เปิด' : 'ปิด'}
+                  เสียงเอฟเฟกต์: ${audio.sfx ? 'เปิด' : 'ปิด'}
                 </button>
                 <button type="button" class="btn ${audio.bgm ? 'btn-primary' : ''}" data-action="toggle-bgm">
-                  BGM: ${audio.bgm ? 'เปิด' : 'ปิด'}
+                  เพลงประกอบ: ${audio.bgm ? 'เปิด' : 'ปิด'}
                 </button>
               </div>
             </div>
@@ -1623,9 +1637,9 @@ function renderModal(state, uiState, unlocked, badges) {
               </button>
               <ul class="guide-list">
                 <li><strong>เงินเทา → เงิน:</strong> ห้องชั้น F2–F4 หาเงินเทา แล้วฟอกผ่านร้านชั้น F1 เป็นเงินให้ครบ 5,000,000 บาทใน 5 ปี (240 สัปดาห์)</li>
-                <li><strong>เกจ Heat:</strong> ฟอกเกินเพดานร้านหรือใช้มุกแรง Heat จะพุ่ง ถ้าแตะ 100% ตำรวจจะบุกทันที (จ้างสายข่าวเตือนล่วงหน้าได้ 2 สัปดาห์)</li>
-                <li><strong>สัปดาห์ที่ 4 (Payday):</strong> วันจ่ายค่าเช่า/เงินเดือน/ดอกเบี้ย และเปิดโหมดเร่งยอด x2 ได้เฉพาะสัปดาห์นี้</li>
-                <li><strong>ย้ายฐาน & ทางรอด:</strong> ถ้าช็อตให้กู้นอกระบบ, ยุบห้องคืนทุน 50% หรือทุบหม้อข้าวย้ายฐานรีเซ็ต Heat เหลือ 15%</li>
+                <li><strong>เกจความเสี่ยง:</strong> ฟอกเกินเพดานร้านหรือใช้มุกแรงความเสี่ยงจะพุ่ง ถ้าแตะ 100% ตำรวจจะบุกทันที (จ้างสายข่าวเตือนล่วงหน้าได้ 2 สัปดาห์)</li>
+                <li><strong>สัปดาห์ที่ 4 (วันเงินเดือนออก):</strong> วันจ่ายค่าเช่า/เงินเดือน/ดอกเบี้ย และเปิดโหมดเร่งยอด x2 ได้เฉพาะสัปดาห์นี้</li>
+                <li><strong>ย้ายฐาน & ทางรอด:</strong> ถ้าช็อตให้กู้นอกระบบ, ยุบห้องคืนทุน 50% หรือทุบหม้อข้าวย้ายฐานลดความเสี่ยงเหลือ 15%</li>
               </ul>
             </div>
 
@@ -1643,7 +1657,7 @@ function renderModal(state, uiState, unlocked, badges) {
             </div>
 
             <div class="section-box">
-              <h3 class="section-title">รหัสย้ายเครื่อง (Export / Import)</h3>
+              <h3 class="section-title">รหัสย้ายเครื่อง (บันทึก / นำเข้า)</h3>
               <textarea id="save-code-box" class="code-textarea" placeholder="วางรหัส SOT1:... เพื่อนำเข้าเซฟ">${escapeHtml(uiState.exportCode || '')}</textarea>
               <div class="btn-row">
                 <button type="button" class="btn btn-primary" data-action="export-save">สร้างรหัสเซฟ</button>
@@ -1682,7 +1696,7 @@ export function renderApp(root, state, uiState, timeSnap) {
   const badges = computeNotificationBadges(state);
 
   const newsText = state.raidAlertWeeks > 0
-    ? `สายข่าวเตือน! ตำรวจจะลงในอีก ${state.raidAlertWeeks} สัปดาห์ รีบลด Heat หรือย้ายฐานด่วน!`
+    ? `สายข่าวเตือน! ตำรวจจะลงในอีก ${state.raidAlertWeeks} สัปดาห์ รีบลดความเสี่ยงหรือย้ายฐานด่วน!`
     : state.activeNews
     ? state.activeNews.text
     : 'ตลาดเงียบสงบ ชาวเน็ตยังติดใจมุกพัสดุดาวอังคารและชานมไข่มุก';
@@ -1714,7 +1728,7 @@ export function renderApp(root, state, uiState, timeSnap) {
       <div class="hud-heat-row">
         <div class="heat-wrap">
           <div class="heat-header num">
-            <span>Heat${state.raidAlertWeeks > 0 ? ` · เตือน ${state.raidAlertWeeks}ส.` : state.connections.copInformant ? ' · มีสาย' : ''}</span>
+            <span>ความเสี่ยง${state.raidAlertWeeks > 0 ? ` · เตือน ${state.raidAlertWeeks}ส.` : state.connections.copInformant ? ' · มีสาย' : ''}</span>
             <strong class="heat-pct ${heatCls}">${heatPct}%</strong>
           </div>
           <div class="heat-bar-track">
@@ -1725,7 +1739,7 @@ export function renderApp(root, state, uiState, timeSnap) {
 
       <div class="hud-wallet-row">
         <div class="wallet-pill wallet-clean num">
-          <span class="wallet-label">เงิน / 5M</span>
+          <span class="wallet-label">เงิน / 5 ล้าน</span>
           <span class="wallet-val">${fmtCompact(state.cleanCash)}</span>
         </div>
         <div class="wallet-pill wallet-dirty num">

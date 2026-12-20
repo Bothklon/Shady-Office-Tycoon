@@ -80,7 +80,7 @@ export const ARCHETYPES = {
   insider: {
     id: 'insider',
     name: 'สายเด็กเส้น',
-    desc: 'เริ่มเกมมีสายข่าวโรงพักฟรี (เมื่อถึง Tier 2), ค่าจ่ายส่วย/ปิดปากถูกลง 25%',
+    desc: 'เริ่มเกมมีสายข่าวโรงพักฟรี (เมื่อถึงระดับ 2), ค่าจ่ายส่วย/ปิดปากถูกลง 25%',
     freshnessDecayMult: 1.0,
     opsIncomeMult: 0.90,
     b1CostMult: 1.0,
@@ -237,7 +237,7 @@ export const ROOMS = {
   },
   rd_lab: {
     id: 'rd_lab',
-    name: 'ห้องวิจัยมุก R&D',
+    name: 'ห้องวิจัยมุก',
     zone: 'support',
     allowedFloors: ['B1'],
     minTier: 2,
@@ -261,25 +261,25 @@ export const ROOM_COMBOS = {
   voice_romance: {
     id: 'voice_romance',
     name: 'เสียงหล่อโอนไว',
-    desc: 'ai_voice อยู่ชั้นเดียวกับ romance_chat → รายได้ทั้งสองห้อง +30%',
+    desc: 'ห้องบอต AI / ปลอมเสียง อยู่ชั้นเดียวกับห้องแชตหลอกรัก → รายได้ทั้งสองห้อง +30%',
     incomeBonus: 0.30
   },
   clean_sweep: {
     id: 'clean_sweep',
     name: 'เนียนกริบ',
-    desc: 'มีร้านชั้น F1 ครบ 3 ห้อง + มี shredder ชั้น B1 → Heat ทั้งตึกขึ้นช้าลง 25%',
+    desc: 'มีร้านชั้น F1 ครบ 3 ห้อง + มีห้องทำลายเอกสารชั้น B1 → ความเสี่ยงทั้งตึกขึ้นช้าลง 25%',
     heatMult: 0.75
   },
   underground_loop: {
     id: 'underground_loop',
     name: 'ครบวงจรใต้ดิน',
-    desc: 'มี sim_farm + data_scrape ชั้น B1 → ลดอัตราการใช้ซิม/ข้อมูลของทั้งตึก 20%',
+    desc: 'มีฟาร์มซิมผี + ห้องขุดรายชื่อชั้น B1 → ลดอัตราการใช้ซิมผี/รายชื่อของทั้งตึก 20%',
     resourceUseMult: 0.80
   },
   boba_cover: {
     id: 'boba_cover',
     name: 'ชานมบังตา',
-    desc: 'boba อยู่ตรงใต้ห้องปฏิบัติการใดๆ → เพดานฟอกเงินของ boba +20%',
+    desc: 'ร้านชานมไข่มุกอยู่ตรงใต้ห้องสายเทาใดๆ → เพดานฟอกเงินของร้านชานม +20%',
     launderCapBonus: 0.20
   }
 };
@@ -339,7 +339,7 @@ export const STAFF_TRAITS = {
   sweet_talk: {
     id: 'sweet_talk',
     name: 'ปากหวาน',
-    desc: 'สาย Romance รายได้ +25%'
+    desc: 'ห้องแชตหลอกรัก รายได้ +25%'
   },
   fragile: {
     id: 'fragile',
@@ -354,7 +354,7 @@ export const STAFF_TRAITS = {
   veteran: {
     id: 'veteran',
     name: 'มือเก๋า',
-    desc: 'บัฟเพื่อนร่วมชั้น +10% รายได้'
+    desc: 'ช่วยเพื่อนร่วมชั้นรายได้ +10%'
   }
 };
 
@@ -387,7 +387,7 @@ export const CONNECTIONS = {
   pageAdmin: {
     id: 'pageAdmin',
     name: 'แอดมินเพจดัง',
-    desc: 'กดปั่นข่าวกลบกระแสลด Heat -15 (คูลดาวน์ 6 สัปดาห์)',
+    desc: 'กดปั่นข่าวกลบกระแสลดความเสี่ยง -15 (พักใช้ 6 สัปดาห์)',
     cost: 55_000
   },
   relocator: {
@@ -409,7 +409,7 @@ export const RIVAL_ACTIONS = {
   tip_police: {
     id: 'tip_police',
     name: 'ส่งเบาะแสให้ตำรวจลง',
-    desc: 'พักงานคู่แข่ง 4 สัปดาห์, ลดความแค้น -25, ลด Heat เรา -3',
+    desc: 'พักงานคู่แข่ง 4 สัปดาห์, ลดความแค้น -25, ลดความเสี่ยงเรา -3',
     cost: 15_000
   },
   bot_spam: {
@@ -480,7 +480,7 @@ export const EVENTS_POOL = [
         heat: 0
       },
       {
-        label: 'ปล่อยผ่านให้ทำใจ (ขวัญ -8, Heat +2)',
+        label: 'ปล่อยผ่านให้ทำใจ (ขวัญ -8, ความเสี่ยง +2)',
         dirtyCash: 0,
         morale: -8,
         heat: 2
@@ -494,13 +494,13 @@ export const EVENTS_POOL = [
     isVictimScold: false,
     choices: [
       {
-        label: 'ยิงโฆษณาโปรซักฟรีกลบกระแส (-8,000 เงินเทา, Heat -5)',
+        label: 'ยิงโฆษณาโปรซักฟรีกลบกระแส (-8,000 เงินเทา, ความเสี่ยง -5)',
         dirtyCash: -8_000,
         morale: 2,
         heat: -5
       },
       {
-        label: 'ทำเป็นไม่รู้ไม่ชี้ (Heat +7)',
+        label: 'ทำเป็นไม่รู้ไม่ชี้ (ความเสี่ยง +7)',
         dirtyCash: 0,
         morale: -3,
         heat: 7
@@ -520,7 +520,7 @@ export const EVENTS_POOL = [
         heat: -2
       },
       {
-        label: 'รีบดึงกลับเข้าสคริปต์เดิม (+5,000 เงินเทา, Heat +3)',
+        label: 'รีบดึงกลับเข้าสคริปต์เดิม (+5,000 เงินเทา, ความเสี่ยง +3)',
         dirtyCash: 5_000,
         morale: 0,
         heat: 3
