@@ -25,6 +25,8 @@ import {
   getUnlockedFeatures,
   computeNotificationBadges,
   getEventChoiceAvailability,
+  getDirtySpendHeat,
+  canAffordCost,
   isPaydayWeek
 } from './engine.js';
 import {
@@ -380,7 +382,57 @@ function renderBuildingStage(state, uiState) {
   `;
 }
 
+function getSelectedWallet(uiState) {
+  return uiState?.payWallet === 'clean' ? 'clean' : 'dirty';
+}
+
+function renderWalletToggle(state, uiState) {
+  const wallet = getSelectedWallet(uiState);
+  return `
+    <div class="wallet-toggle-bar num" role="group" aria-label="เลือกกระเป๋าเงินที่ใช้จ่าย">
+      <div class="wallet-toggle-label">จ่ายด้วย:</div>
+      <div class="wallet-toggle-pills">
+        <button
+          type="button"
+          class="wallet-pill ${wallet === 'clean' ? 'is-active is-clean' : ''}"
+          data-action="set-pay-wallet"
+          data-wallet="clean"
+        >
+          เงิน (${fmtCompact(state.cleanCash)}) · ปลอดภัย
+        </button>
+        <button
+          type="button"
+          class="wallet-pill ${wallet === 'dirty' ? 'is-active is-dirty' : ''}"
+          data-action="set-pay-wallet"
+          data-wallet="dirty"
+        >
+          เงินเทา (${fmtCompact(state.dirtyCash)}) · +ความเสี่ยง
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function getWalletPayMeta(state, cost, wallet, { applyDirtyHeat = true } = {}) {
+  const w = wallet === 'clean' ? 'clean' : 'dirty';
+  const canPaySelected = canAffordCost(state, cost, w);
+  const otherWallet = w === 'clean' ? 'dirty' : 'clean';
+  const canPayOther = !canPaySelected && canAffordCost(state, cost, otherWallet);
+  const heatAdd = w === 'dirty' && applyDirtyHeat ? getDirtySpendHeat(cost) : 0;
+  const priceTag =
+    w === 'clean'
+      ? `${fmtFull(cost)} บาท`
+      : heatAdd > 0
+        ? `${fmtFull(cost)} เทา · ความเสี่ยง +${heatAdd}%`
+        : `${fmtFull(cost)} เทา`;
+  const switchHint = canPayOther
+    ? `สลับเป็น "${otherWallet === 'clean' ? 'เงิน (ปลอดภัย)' : 'เงินเทา (+ความเสี่ยง)'}" เพื่อจ่ายได้`
+    : '';
+  return { wallet: w, canPaySelected, canPayOther, heatAdd, priceTag, switchHint };
+}
+
 function renderStaffModal(state, uiState, unlocked, badges) {
+  const wallet = getSelectedWallet(uiState);
   const activeTab =
     uiState.staffTab === 'resources' && !unlocked.resources
       ? 'roster'
@@ -413,8 +465,10 @@ function renderStaffModal(state, uiState, unlocked, badges) {
       ([, r]) => ROOMS[r.type]?.zone === 'ops' && !r.staffId
     );
     const hushCost = getEffectiveHushCost(state);
+    const hirePay = getWalletPayMeta(state, ECONOMY.HIRE_COST_BASE, wallet);
 
     bodyHtml = `
+      ${renderWalletToggle(state, uiState)}
       <div class="section-box">
         <div class="row-between">
           <h3 class="section-title">รายชื่อลูกน้อง</h3>
@@ -422,11 +476,12 @@ function renderStaffModal(state, uiState, unlocked, badges) {
             type="button"
             class="btn btn-primary"
             data-action="hire-staff"
-            ${state.dirtyCash < ECONOMY.HIRE_COST_BASE ? 'disabled' : ''}
+            ${!hirePay.canPaySelected ? 'disabled' : ''}
           >
-            จ้างใหม่ (${fmtFull(ECONOMY.HIRE_COST_BASE)} เทา)
+            จ้างใหม่ (${hirePay.priceTag})
           </button>
         </div>
+        ${hirePay.switchHint ? `<div class="muted-text wallet-hint">${hirePay.switchHint}</div>` : ''}
         ${
           state.staff.length === 0
             ? '<div class="muted-text">ยังไม่มีลูกน้องในทีม กดจ้างใหม่เพื่อเพิ่มประสิทธิภาพห้องสายเทา</div>'
@@ -481,9 +536,9 @@ function renderStaffModal(state, uiState, unlocked, badges) {
                           data-action="confirm-fire-staff"
                           data-staff-id="${m.id}"
                           data-hush="1"
-                          ${state.dirtyCash < hushCost ? 'disabled' : ''}
+                          ${!canAffordCost(state, hushCost, wallet, { allowFallback: true }) ? 'disabled' : ''}
                         >
-                          จ่ายค่าปิดปาก (${fmtFull(hushCost)} เทา) — ปลอดภัย
+                          จ่ายค่าปิดปาก (${fmtFull(hushCost)} ${wallet === 'clean' || state.dirtyCash < hushCost ? 'บาท' : 'เทา'}) — ปลอดภัย
                         </button>
                         <button
                           type="button"
@@ -543,12 +598,14 @@ function renderStaffModal(state, uiState, unlocked, badges) {
     ];
 
     bodyHtml = `
+      ${renderWalletToggle(state, uiState)}
       <div class="section-box">
         <h3 class="section-title">คลังทรัพยากร & ตลาดมืด (ระดับ 2+)</h3>
         <div class="muted-text">ถ้าซิมผี รายชื่อ หรือบัญชีม้าหมด ห้องสายเทาจะหยุดทำงานทันที</div>
         ${resItems
-          .map(
-            (item) => `
+          .map((item) => {
+            const pay = getWalletPayMeta(state, item.pack.cost, wallet);
+            return `
           <div class="item-card num">
             <div class="row-between">
               <strong>${item.label}: ${item.val}</strong>
@@ -559,13 +616,14 @@ function renderStaffModal(state, uiState, unlocked, badges) {
               class="btn ${item.low ? 'btn-amber' : 'btn-primary'} btn-block"
               data-action="buy-resource"
               data-resource="${item.id}"
-              ${state.dirtyCash < item.pack.cost ? 'disabled' : ''}
+              ${!pay.canPaySelected ? 'disabled' : ''}
             >
-              ซื้อตลาดมืด: ${escapeHtml(item.pack.name)} (${fmtFull(item.pack.cost)} เทา)
+              ซื้อตลาดมืด: ${escapeHtml(item.pack.name)} (${pay.priceTag})
             </button>
+            ${pay.switchHint ? `<div class="muted-text wallet-hint">${pay.switchHint}</div>` : ''}
           </div>
-        `
-          )
+        `;
+          })
           .join('')}
       </div>
     `;
@@ -642,6 +700,7 @@ function renderStaffModal(state, uiState, unlocked, badges) {
 }
 
 function renderScriptsModal(state, uiState, unlocked, badges) {
+  const wallet = getSelectedWallet(uiState);
   let activeTab = uiState.scriptsTab || 'scripts';
   if (activeTab === 'connections' && !unlocked.connections) activeTab = 'scripts';
   if (activeTab === 'rivals' && !unlocked.rivals) activeTab = 'scripts';
@@ -685,6 +744,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
     const craftedScripts = Object.values(SCRIPTS).filter((s) => s.isCrafted);
 
     bodyHtml = `
+      ${renderWalletToggle(state, uiState)}
       <div class="section-box accent-card accent-amber">
         <div class="row-between">
           <h3 class="section-title">โหมดเร่งยอด (สัปดาห์ที่ 4)</h3>
@@ -722,11 +782,12 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                 </div>
               `;
             }
+            const pay = getWalletPayMeta(state, sc.unlockCost, wallet);
             return `
               <div class="item-card num">
                 <div class="row-between">
                   <strong>${escapeHtml(sc.name)}</strong>
-                  <span>${fmtFull(sc.unlockCost)} เทา</span>
+                  <span>${pay.priceTag}</span>
                 </div>
                 <div class="muted-text">รายได้ x${sc.incomeMult} · ความเสี่ยง x${sc.heatMult}</div>
                 <button
@@ -734,10 +795,11 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                   class="btn btn-primary btn-block"
                   data-action="unlock-script"
                   data-script-id="${sc.id}"
-                  ${state.dirtyCash < sc.unlockCost ? 'disabled' : ''}
+                  ${!pay.canPaySelected ? 'disabled' : ''}
                 >
-                  ปลดล็อกสคริปต์ (${fmtFull(sc.unlockCost)} เทา)
+                  ปลดล็อกสคริปต์ (${pay.priceTag})
                 </button>
+                ${pay.switchHint ? `<div class="muted-text wallet-hint">${pay.switchHint}</div>` : ''}
               </div>
             `;
           })
@@ -790,11 +852,12 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                     reqParts.push(`ห้อง ${ROOMS[sc.requiresRoom].name}`);
                   }
 
+                  const pay = getWalletPayMeta(state, sc.craftCost, wallet);
                   return `
                     <div class="item-card num">
                       <div class="row-between">
                         <strong>${escapeHtml(sc.name)}</strong>
-                        <span>${fmtFull(sc.craftCost)} เทา</span>
+                        <span>${pay.priceTag}</span>
                       </div>
                       <div class="muted-text">รายได้ x${sc.incomeMult} · ความเสี่ยง x${sc.heatMult}${reqParts.length ? ` · ขาด: ${reqParts.join(', ')}` : ' · เงื่อนไขครบ!'}</div>
                       <button
@@ -802,10 +865,11 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                         class="btn btn-amber btn-block"
                         data-action="craft-script"
                         data-script-id="${sc.id}"
-                        ${!prereqOk || state.rdQueue || state.dirtyCash < sc.craftCost ? 'disabled' : ''}
+                        ${!prereqOk || state.rdQueue || !pay.canPaySelected ? 'disabled' : ''}
                       >
                         ผสมสคริปต์ในห้องวิจัย (2 สัปดาห์)
                       </button>
+                      ${prereqOk && !state.rdQueue && pay.switchHint ? `<div class="muted-text wallet-hint">${pay.switchHint}</div>` : ''}
                     </div>
                   `;
                 })
@@ -816,17 +880,20 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
     `;
   } else if (activeTab === 'connections') {
     bodyHtml = `
+      ${renderWalletToggle(state, uiState)}
       <div class="section-box">
         <h3 class="section-title">สายสัมพันธ์ใต้ดิน</h3>
         ${Object.values(CONNECTIONS)
           .map((c) => {
             const owned = Boolean(state.connections[c.id]);
             const lockedByTier = !unlocked.fullConnections && !owned;
+            const pay = getWalletPayMeta(state, c.cost, wallet);
+            const spinPay = getWalletPayMeta(state, ECONOMY.PAGE_ADMIN_SPIN_COST, wallet, { applyDirtyHeat: false });
             return `
               <div class="item-card num">
                 <div class="row-between">
                   <strong>${escapeHtml(c.name)}</strong>
-                  <span class="tag-pill ${owned ? 'is-ok' : ''}">${owned ? 'ประจำการ' : `${fmtFull(c.cost)} เทา`}</span>
+                  <span class="tag-pill ${owned ? 'is-ok' : ''}">${owned ? 'ประจำการ' : pay.priceTag}</span>
                 </div>
                 <div class="muted-text">${escapeHtml(c.desc)}</div>
                 ${
@@ -845,23 +912,25 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                         class="btn btn-primary btn-block"
                         data-action="buy-connection"
                         data-conn="${c.id}"
-                        ${lockedByTier || state.dirtyCash < c.cost ? 'disabled' : ''}
+                        ${lockedByTier || !pay.canPaySelected ? 'disabled' : ''}
                       >
-                        ${lockedByTier ? 'ปลดล็อกที่ระดับ 3 (ปี 3)' : `จ้างสายสัมพันธ์ (${fmtFull(c.cost)} เทา)`}
-                      </button>`
+                        ${lockedByTier ? 'ปลดล็อกที่ระดับ 3 (ปี 3)' : `จ้างสายสัมพันธ์ (${pay.priceTag})`}
+                      </button>
+                      ${!lockedByTier && pay.switchHint ? `<div class="muted-text wallet-hint">${pay.switchHint}</div>` : ''}`
                     : c.id === 'pageAdmin'
                     ? `<button
                         type="button"
                         class="btn btn-amber btn-block"
                         data-action="page-admin-spin"
-                        ${(state.pageAdminCooldown || 0) > 0 || state.dirtyCash < ECONOMY.PAGE_ADMIN_SPIN_COST ? 'disabled' : ''}
+                        ${(state.pageAdminCooldown || 0) > 0 || !spinPay.canPaySelected ? 'disabled' : ''}
                       >
                         ${
                           (state.pageAdminCooldown || 0) > 0
                             ? `ปั่นข่าวกลบกระแส (พักใช้ ${state.pageAdminCooldown} สัปดาห์)`
-                            : `ปั่นข่าวลดความเสี่ยง -15 (${fmtFull(ECONOMY.PAGE_ADMIN_SPIN_COST)} เทา)`
+                            : `ปั่นข่าวลดความเสี่ยง -15 (${spinPay.priceTag})`
                         }
-                      </button>`
+                      </button>
+                      ${(state.pageAdminCooldown || 0) <= 0 && spinPay.switchHint ? `<div class="muted-text wallet-hint">${spinPay.switchHint}</div>` : ''}`
                     : ''
                 }
               </div>
@@ -873,6 +942,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
   } else {
     // Rivals Tab (Tier 3)
     bodyHtml = `
+      ${renderWalletToggle(state, uiState)}
       <div class="section-box">
         <h3 class="section-title">แก๊งคู่แข่ง (ระดับ 3)</h3>
         <div class="muted-text">ถ้าความแค้นคู่แข่งแตะ 80%+ จะแอบปล่อยข่าวป่วนให้ความเสี่ยงเราพุ่ง</div>
@@ -896,8 +966,9 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                       <div class="btn-row">
                         ${Object.values(RIVAL_ACTIONS)
                           .map((act) => {
+                            const pay = getWalletPayMeta(state, act.cost, wallet);
                             const disabled =
-                              state.dirtyCash < act.cost ||
+                              !pay.canPaySelected ||
                               (act.id === 'tip_police' && raided);
                             return `
                               <button
@@ -908,7 +979,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                                 data-sabotage="${act.id}"
                                 ${disabled ? 'disabled' : ''}
                               >
-                                ${escapeHtml(act.name)} (${fmtCompact(act.cost)})
+                                ${escapeHtml(act.name)} (${fmtCompact(act.cost)}${wallet === 'clean' ? ' บาท' : ' เทา'})
                               </button>
                             `;
                           })
@@ -1227,6 +1298,11 @@ function renderModal(state, uiState, unlocked, badges) {
         ? Math.round(getEffectiveRoomCost(state, firstRoom[1].type) * ECONOMY.DEMOLISH_REFUND_RATE)
         : 0;
 
+      const canBribe = canAffordCost(state, bribeCost, 'dirty', { allowFallback: true });
+      const canReloc = canAffordCost(state, relocCost, 'dirty', { allowFallback: true });
+      const bribeUsesClean = state.dirtyCash < bribeCost && state.cleanCash >= bribeCost;
+      const relocUsesClean = state.dirtyCash < relocCost && state.cleanCash >= relocCost;
+
       return `
         <div class="modal-backdrop">
           <div class="modal-card">
@@ -1236,24 +1312,25 @@ function renderModal(state, uiState, unlocked, badges) {
             <div class="modal-body">
               <p style="margin:0;">${escapeHtml(String(ev.text || '').replace('เกจความร้อนทะลุ 100%!', 'ความเสี่ยงทะลุ 100%!'))}</p>
               <div class="section-box num">
-                <div class="row-between"><span>เงินเทาที่มี</span><strong>${fmtFull(state.dirtyCash)} บาท</strong></div>
+                <div class="row-between"><span>เงินเทาที่มี</span><strong>${fmtFull(state.dirtyCash)} เทา</strong></div>
+                <div class="row-between"><span>เงินที่มี (ใช้แทนได้อัตโนมัติ)</span><strong>${fmtFull(state.cleanCash)} บาท</strong></div>
                 <div class="row-between"><span>หนี้นอกระบบ</span><strong>${fmtFull(state.debt)} / ${fmtFull(ECONOMY.MAX_DEBT)}</strong></div>
               </div>
-              <button type="button" class="btn btn-amber btn-block" data-action="resolve-raid" data-choice="bribe" ${state.dirtyCash < bribeCost ? 'disabled' : ''}>
-                จ่ายส่วย (${fmtFull(bribeCost)} เทา → ความเสี่ยง 50%)
+              <button type="button" class="btn btn-amber btn-block" data-action="resolve-raid" data-choice="bribe" ${!canBribe ? 'disabled' : ''}>
+                จ่ายส่วย (${fmtFull(bribeCost)} ${bribeUsesClean ? 'บาท · ใช้เงินแทน' : 'เทา'} → ความเสี่ยง 50%)
               </button>
-              <button type="button" class="btn btn-primary btn-block" data-action="resolve-raid" data-choice="relocate" ${state.dirtyCash < relocCost ? 'disabled' : ''}>
-                ทุบหม้อข้าวย้ายฐานหนี (${fmtFull(relocCost)} เทา → ความเสี่ยง 15%)
+              <button type="button" class="btn btn-primary btn-block" data-action="resolve-raid" data-choice="relocate" ${!canReloc ? 'disabled' : ''}>
+                ทุบหม้อข้าวย้ายฐานหนี (${fmtFull(relocCost)} ${relocUsesClean ? 'บาท · ใช้เงินแทน' : 'เทา'} → ความเสี่ยง 15%)
               </button>
               ${
-                canLoan && state.dirtyCash < Math.min(bribeCost, relocCost)
+                canLoan && !canBribe && !canReloc
                   ? `<button type="button" class="btn btn-block" data-action="take-loan">
                       กู้นอกระบบด่วน (+30,000 เทา / ดอก 10%)
                     </button>`
                   : ''
               }
               ${
-                firstRoom && state.dirtyCash < Math.min(bribeCost, relocCost)
+                firstRoom && !canBribe && !canReloc
                   ? `<button type="button" class="btn btn-block" data-action="demolish-room" data-room-key="${firstRoom[0]}">
                       ยุบห้อง ${escapeHtml(ROOMS[firstRoom[1].type].name)} หาเงินด่วน (+${fmtFull(firstRefund)} เทา)
                     </button>`
@@ -1279,17 +1356,20 @@ function renderModal(state, uiState, unlocked, badges) {
             <p style="margin:0;">${escapeHtml(ev.text)}</p>
             <div class="section-box num">
               <div class="row-between"><span>เงินเทาที่มี</span><strong>${fmtFull(state.dirtyCash)} เทา</strong></div>
+              <div class="row-between"><span>เงินที่มี (ใช้แทนได้อัตโนมัติ)</span><strong>${fmtFull(state.cleanCash)} บาท</strong></div>
             </div>
             ${(ev.choices || [])
               .map((c, i) => {
-                const avail = availability[i] || { selectable: true, fallback: false, reason: null };
+                const avail = availability[i] || { selectable: true, fallback: false, willUseCleanFallback: false, reason: null };
                 const statusSuffix = !avail.selectable
                   ? avail.reason === 'INSUFFICIENT_SIMS_AND_DIRTY_CASH'
-                    ? ' · (ซิมผีและเงินเทาไม่พอ)'
-                    : ' · (เงินเทาไม่พอ)'
-                  : avail.fallback
-                    ? ' · (จ่ายเท่าที่มี)'
-                    : '';
+                    ? ' · (ซิมผีและเงินไม่พอ)'
+                    : ' · (เงินและเงินเทาไม่พอ)'
+                  : avail.willUseCleanFallback
+                    ? ' · (จ่ายด้วยเงิน · ปลอดภัย)'
+                    : avail.fallback
+                      ? ' · (จ่ายเท่าที่มี)'
+                      : '';
                 return `
               <button type="button" class="btn btn-block" data-action="resolve-event" data-choice-index="${i}" ${!avail.selectable ? 'disabled' : ''}>
                 ${escapeHtml(c.label)}${statusSuffix}
@@ -1359,9 +1439,11 @@ function renderModal(state, uiState, unlocked, badges) {
   if (!uiState.modal) return '';
 
   if (uiState.modal === 'build') {
+    const wallet = getSelectedWallet(uiState);
     const nextTier = BUILDING_TIERS[state.buildingTier + 1];
     const tier3LockedByYear = nextTier?.tier === 3 && state.week < 97;
     const relocCost = getEffectiveRelocateCost(state);
+    const relocPay = getWalletPayMeta(state, relocCost, wallet, { applyDirtyHeat: false });
     const roomsList = Object.values(ROOMS).filter((r) => r.minTier <= state.buildingTier);
 
     return `
@@ -1369,6 +1451,7 @@ function renderModal(state, uiState, unlocked, badges) {
         <div class="modal-card">
           ${closeHeader('สร้างห้อง · อัปเกรด · ย้ายฐาน')}
           <div class="modal-body">
+            ${renderWalletToggle(state, uiState)}
             ${
               uiState.statusMsg
                 ? `<div class="status-msg ${uiState.statusError ? 'is-error' : ''}">${escapeHtml(uiState.statusMsg)}</div>`
@@ -1406,17 +1489,19 @@ function renderModal(state, uiState, unlocked, badges) {
                 type="button"
                 class="btn btn-danger btn-block"
                 data-action="relocate-base"
-                ${state.dirtyCash < relocCost ? 'disabled' : ''}
+                ${!relocPay.canPaySelected ? 'disabled' : ''}
               >
-                ทุบหม้อข้าวย้ายฐาน (${fmtFull(relocCost)} เทา → ความเสี่ยง 15%)
+                ทุบหม้อข้าวย้ายฐาน (${relocPay.priceTag} → ความเสี่ยง 15%)
               </button>
+              ${relocPay.switchHint ? `<div class="muted-text wallet-hint">${relocPay.switchHint}</div>` : ''}
             </div>
 
             <div class="section-box">
-              <h3 class="section-title">เลือกห้องที่จะสร้าง (ใช้เงินเทา)</h3>
+              <h3 class="section-title">เลือกห้องที่จะสร้าง (${wallet === 'clean' ? 'ใช้เงิน · ปลอดภัย' : 'ใช้เงินเทา · +ความเสี่ยง'})</h3>
               ${roomsList
                 .map((r) => {
                   const cost = getEffectiveRoomCost(state, r.id);
+                  const pay = getWalletPayMeta(state, cost, wallet);
                   const floorBadge =
                     r.zone === 'front'
                       ? '<span class="floor-badge floor-badge-f1">ชั้น F1</span>'
@@ -1436,7 +1521,7 @@ function renderModal(state, uiState, unlocked, badges) {
                           ${renderRoomMiniIconSvg(r.id)}
                           <strong>${escapeHtml(r.name)}</strong>
                         </div>
-                        <span class="num room-cost-text">${fmtFull(cost)} เทา</span>
+                        <span class="num room-cost-text">${pay.priceTag}</span>
                       </div>
                       <div class="row-between">
                         ${floorBadge}
@@ -1447,10 +1532,11 @@ function renderModal(state, uiState, unlocked, badges) {
                         class="btn btn-primary btn-block"
                         data-action="start-placement"
                         data-room-type="${r.id}"
-                        ${state.dirtyCash < cost ? 'disabled' : ''}
+                        ${!pay.canPaySelected ? 'disabled' : ''}
                       >
                         เลือกช่องวางห้องนี้
                       </button>
+                      ${pay.switchHint ? `<div class="muted-text wallet-hint">${pay.switchHint}</div>` : ''}
                     </div>
                   `;
                 })
@@ -1463,6 +1549,7 @@ function renderModal(state, uiState, unlocked, badges) {
   }
 
   if (uiState.modal === 'room' && uiState.selectedRoomKey) {
+    const wallet = getSelectedWallet(uiState);
     const key = uiState.selectedRoomKey;
     const room = state.rooms[key];
     if (!room) return '';
@@ -1470,6 +1557,7 @@ function renderModal(state, uiState, unlocked, badges) {
     const upCost = Math.round(
       getEffectiveRoomCost(state, room.type) * (ECONOMY.UPGRADE_COST_MULTS[room.level] || 2)
     );
+    const upPay = getWalletPayMeta(state, upCost, wallet);
     const refund = Math.round(getEffectiveRoomCost(state, room.type) * ECONOMY.DEMOLISH_REFUND_RATE);
 
     let zoneControls = '';
@@ -1535,16 +1623,18 @@ function renderModal(state, uiState, unlocked, badges) {
         <div class="modal-card">
           ${closeHeader(`${def.name} (ชั้น ${floorFromKey(key)} · Lv.${room.level})`)}
           <div class="modal-body">
+            ${room.level < ECONOMY.MAX_ROOM_LEVEL ? renderWalletToggle(state, uiState) : ''}
             ${zoneControls}
+            ${room.level < ECONOMY.MAX_ROOM_LEVEL && upPay.switchHint ? `<div class="muted-text wallet-hint">${upPay.switchHint}</div>` : ''}
             <div class="btn-row">
               <button
                 type="button"
                 class="btn btn-primary"
                 data-action="upgrade-room"
                 data-room-key="${key}"
-                ${room.level >= ECONOMY.MAX_ROOM_LEVEL || state.dirtyCash < upCost ? 'disabled' : ''}
+                ${room.level >= ECONOMY.MAX_ROOM_LEVEL || !upPay.canPaySelected ? 'disabled' : ''}
               >
-                ${room.level >= ECONOMY.MAX_ROOM_LEVEL ? 'เลเวลเต็มแล้ว' : `อัปเกรด (${fmtFull(upCost)} เทา)`}
+                ${room.level >= ECONOMY.MAX_ROOM_LEVEL ? 'เลเวลเต็มแล้ว' : `อัปเกรด (${upPay.priceTag})`}
               </button>
               <button
                 type="button"

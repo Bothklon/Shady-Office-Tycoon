@@ -83,6 +83,7 @@ const uiState = {
   promoCodeDraft: '',
   staffTab: 'roster', // "roster" | "resources" | "rescue"
   scriptsTab: 'scripts', // "scripts" | "connections" | "rivals"
+  payWallet: 'dirty', // "clean" (safe) | "dirty" (+heat)
   confirmFireStaffId: null,
   selectedRoomKey: null,
   placementRoomType: null,
@@ -373,6 +374,12 @@ root.addEventListener('click', (e) => {
     return;
   }
 
+  if (action === 'set-pay-wallet') {
+    uiState.payWallet = btn.dataset.wallet === 'clean' ? 'clean' : 'dirty';
+    render();
+    return;
+  }
+
   if (action === 'start-placement') {
     uiState.placementRoomType = btn.dataset.roomType;
     uiState.modal = null;
@@ -387,7 +394,7 @@ root.addEventListener('click', (e) => {
   }
 
   if (action === 'place-room-slot') {
-    const res = buildRoom(gameState, btn.dataset.roomKey, uiState.placementRoomType);
+    const res = buildRoom(gameState, btn.dataset.roomKey, uiState.placementRoomType, uiState.payWallet);
     uiState.placementRoomType = null;
     if (res.ok) {
       audioCtrl.playSfx('build');
@@ -414,13 +421,13 @@ root.addEventListener('click', (e) => {
   }
 
   if (action === 'relocate-base') {
-    const res = relocateBase(gameState);
+    const res = relocateBase(gameState, uiState.payWallet);
     if (res.ok) {
       uiState.statusMsg = 'ทุบหม้อข้าวย้ายฐานสำเร็จ! ลดความเสี่ยงเหลือ 15% แล้ว';
       uiState.statusError = false;
       commitState(res.state);
     } else {
-      uiState.statusMsg = 'เงินเทาไม่พอย้ายฐาน!';
+      uiState.statusMsg = 'เงินในกระเป๋าที่เลือกไม่พอย้ายฐาน!';
       uiState.statusError = true;
       render();
     }
@@ -428,7 +435,7 @@ root.addEventListener('click', (e) => {
   }
 
   if (action === 'upgrade-room') {
-    const res = upgradeRoom(gameState, btn.dataset.roomKey);
+    const res = upgradeRoom(gameState, btn.dataset.roomKey, uiState.payWallet);
     if (res.ok) commitState(res.state);
     return;
   }
@@ -478,7 +485,7 @@ root.addEventListener('click', (e) => {
   }
 
   if (action === 'hire-staff') {
-    const res = hireStaff(gameState, { skill: 1 });
+    const res = hireStaff(gameState, { skill: 1, wallet: uiState.payWallet });
     if (res.ok) commitState(res.state);
     return;
   }
@@ -503,7 +510,7 @@ root.addEventListener('click', (e) => {
 
   if (action === 'confirm-fire-staff') {
     const payHushMoney = btn.dataset.hush === '1';
-    const res = investigateStaff(gameState, btn.dataset.staffId, { payHushMoney });
+    const res = investigateStaff(gameState, btn.dataset.staffId, { payHushMoney, wallet: uiState.payWallet });
     uiState.confirmFireStaffId = null;
     if (res.ok) {
       if (res.caught) {
@@ -521,7 +528,7 @@ root.addEventListener('click', (e) => {
   }
 
   if (action === 'sabotage-rival') {
-    const res = sabotageRival(gameState, btn.dataset.rivalId, btn.dataset.sabotage);
+    const res = sabotageRival(gameState, btn.dataset.rivalId, btn.dataset.sabotage, Math.random, uiState.payWallet);
     if (res.ok) {
       const msgMap = {
         tip_police: 'ส่งเบาะแสสำเร็จ! ตำรวจลงแก๊งคู่แข่งพักงาน 4 สัปดาห์',
@@ -536,7 +543,7 @@ root.addEventListener('click', (e) => {
   }
 
   if (action === 'buy-resource') {
-    const res = buyResource(gameState, btn.dataset.resource, 1);
+    const res = buyResource(gameState, btn.dataset.resource, 1, uiState.payWallet);
     if (res.ok) commitState(res.state);
     return;
   }
@@ -560,25 +567,25 @@ root.addEventListener('click', (e) => {
   }
 
   if (action === 'unlock-script') {
-    const res = unlockScript(gameState, btn.dataset.scriptId);
+    const res = unlockScript(gameState, btn.dataset.scriptId, uiState.payWallet);
     if (res.ok) commitState(res.state);
     return;
   }
 
   if (action === 'craft-script') {
-    const res = startRdCraft(gameState, btn.dataset.scriptId);
+    const res = startRdCraft(gameState, btn.dataset.scriptId, uiState.payWallet);
     if (res.ok) commitState(res.state);
     return;
   }
 
   if (action === 'buy-connection') {
-    const res = buyConnection(gameState, btn.dataset.conn);
+    const res = buyConnection(gameState, btn.dataset.conn, uiState.payWallet);
     if (res.ok) commitState(res.state);
     return;
   }
 
   if (action === 'page-admin-spin') {
-    const res = usePageAdminSpin(gameState);
+    const res = usePageAdminSpin(gameState, uiState.payWallet);
     if (res.ok) commitState(res.state);
     return;
   }

@@ -2161,3 +2161,68 @@ a.btn {
   font-size: 15px;
   line-height: 1.45;
 }
+
+/* v1.4.4 Dual-Wallet Spending Toggle Bar (Papercut Tactile Pills) */
+.wallet-toggle-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #EAE0CE;
+  border: 1px solid #D5C8B2;
+  border-radius: 12px;
+}
+
+.wallet-toggle-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #4A4036;
+  line-height: 1.3;
+}
+
+.wallet-toggle-pills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.wallet-pill {
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid #CBBDA5;
+  border-radius: 10px;
+  background: #FFFDF7;
+  color: #3A322C;
+  font-family: var(--font-main);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #CBBDA5;
+  transition: transform 0.08s ease, background-color 0.12s ease;
+}
+
+.wallet-pill:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #CBBDA5;
+}
+
+.wallet-pill.is-active.is-clean {
+  background: var(--clean-green);
+  color: #FFFDF7;
+  border-color: #1F5B47;
+  box-shadow: 0 2px 0 #1F5B47;
+}
+
+.wallet-pill.is-active.is-dirty {
+  background: #3A322C;
+  color: #FFE4A3;
+  border-color: #231A14;
+  box-shadow: 0 2px 0 #231A14;
+}
+
+.wallet-hint {
+  font-size: 13px;
+  color: #8A4F16;
+  margin-top: 2px;
+}

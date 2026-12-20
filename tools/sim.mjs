@@ -63,19 +63,37 @@ function hasAnyNaN(state) {
 function runBotStep(state, rng, aggression) {
   let s = state;
 
+  const pickWallet = (st, cost) => {
+    const tierReserve =
+      st.buildingTier === 1
+        ? BUILDING_TIERS[2].upgradeCleanCost
+        : st.buildingTier === 2
+          ? BUILDING_TIERS[3].upgradeCleanCost
+          : 0;
+    // Careful players (aggression < 0.62) switch to safe cleanCash when Heat rises;
+    // greedy/aggressive players hoard cleanCash for retirement and keep spending dirtyCash (+Heat risk).
+    if (aggression < 0.62 && st.heat >= 50 && st.cleanCash >= cost + (st.week < 110 ? tierReserve : 0)) {
+      return 'clean';
+    }
+    return 'dirty';
+  };
+
   // 1. Resolve any pending event or police raid immediately
   if (s.pendingEvent) {
     if (s.pendingEvent.type === 'police_raid') {
       const bribeCost = getEffectiveBribeCost(s);
       const relocCost = getEffectiveRelocateCost(s);
+      // Careful players will dip into cleanCash to survive a raid; reckless players only risk dirtyCash
+      const canAfford = (c) =>
+        aggression < 0.68 ? s.dirtyCash >= c || s.cleanCash >= c : s.dirtyCash >= c;
       // Try emergency loan if short on cash for raid
-      if (s.dirtyCash < Math.min(bribeCost, relocCost) && s.debt + ECONOMY.LOAN_AMOUNT <= ECONOMY.MAX_DEBT) {
+      if (!canAfford(Math.min(bribeCost, relocCost)) && s.debt + ECONOMY.LOAN_AMOUNT <= ECONOMY.MAX_DEBT) {
         s = takeLoan(s).state;
       }
-      if (s.dirtyCash >= relocCost && s.week < 215) {
+      if (canAfford(relocCost) && s.week < 215) {
         return resolveRaid(s, 'relocate').state;
       }
-      if (s.dirtyCash >= bribeCost) {
+      if (canAfford(bribeCost)) {
         return resolveRaid(s, 'bribe').state;
       }
       return resolveRaid(s, 'surrender').state;
@@ -88,9 +106,12 @@ function runBotStep(state, rng, aggression) {
         : c0?.simsCost > 0 && s.resources.sims < c0.simsCost
           ? Math.abs(c0.fallbackDirtyCash || 0)
           : 0;
-    const choiceIdx = s.dirtyCash >= needCash + 5_000 ? 0 : 1;
-    const res = resolveEvent(s, choiceIdx, rng);
-    return res.ok ? res.state : resolveEvent(s, 1, rng).state;
+    const evWallet = pickWallet(s, needCash);
+    const canPay0 =
+      evWallet === 'clean' ? s.cleanCash >= needCash : s.dirtyCash >= needCash + 5_000 || s.cleanCash >= needCash;
+    const choiceIdx = canPay0 ? 0 : 1;
+    const res = resolveEvent(s, choiceIdx, rng, evWallet);
+    return res.ok ? res.state : resolveEvent(s, 1, rng, 'dirty').state;
   }
 
   // 2. Retire as soon as 5,000,000 cleanCash is reached
@@ -130,14 +151,20 @@ function runBotStep(state, rng, aggression) {
 
   // 7. Resource management in Tier 2+
   if (isTier2Unlocked(s)) {
-    if (s.resources.mules <= 1 && s.dirtyCash >= 12_000) {
-      s = buyResource(s, 'mules', 1).state;
+    if (s.resources.mules <= 1) {
+      const w = pickWallet(s, 12_000);
+      const r = buyResource(s, 'mules', 1, w);
+      if (r.ok) s = r.state;
     }
-    if (s.resources.sims < 40 && s.dirtyCash >= 4_000) {
-      s = buyResource(s, 'sims', 1).state;
+    if (s.resources.sims < 40) {
+      const w = pickWallet(s, 4_000);
+      const r = buyResource(s, 'sims', 1, w);
+      if (r.ok) s = r.state;
     }
-    if (s.resources.leads < 35 && s.dirtyCash >= 4_500) {
-      s = buyResource(s, 'leads', 1).state;
+    if (s.resources.leads < 35) {
+      const w = pickWallet(s, 4_500);
+      const r = buyResource(s, 'leads', 1, w);
+      if (r.ok) s = r.state;
     }
   }
 
@@ -148,8 +175,9 @@ function runBotStep(state, rng, aggression) {
     const b1Plan = ['shredder', 'sim_farm', 'data_scrape'];
     for (let i = 0; i < b1Plan.length; i += 1) {
       const key = `B1_${i}`;
-      if (!s.rooms[key] && s.dirtyCash > 40_000) {
-        const res = buildRoom(s, key, b1Plan[i]);
+      if (!s.rooms[key] && (s.dirtyCash > 40_000 || s.cleanCash > 140_000)) {
+        const w = pickWallet(s, ROOMS[b1Plan[i]].buildCost);
+        const res = buildRoom(s, key, b1Plan[i], w);
         if (res.ok) s = res.state;
       }
     }
@@ -157,11 +185,13 @@ function runBotStep(state, rng, aggression) {
 
   // F1 front rooms (build up to 3 for clean_sweep combo + launder capacity)
   if (!s.rooms.F1_1 && s.dirtyCash > 22_000 + cashBuffer) {
-    const res = buildRoom(s, 'F1_1', s.buildingTier >= 2 ? 'art_gallery' : 'boba');
+    const rType = s.buildingTier >= 2 ? 'art_gallery' : 'boba';
+    const res = buildRoom(s, 'F1_1', rType, pickWallet(s, ROOMS[rType].buildCost));
     if (res.ok) s = res.state;
   }
   if (!s.rooms.F1_2 && s.dirtyCash > 25_000 + cashBuffer) {
-    const res = buildRoom(s, 'F1_2', s.buildingTier >= 2 ? 'art_gallery' : 'boba');
+    const rType = s.buildingTier >= 2 ? 'art_gallery' : 'boba';
+    const res = buildRoom(s, 'F1_2', rType, pickWallet(s, ROOMS[rType].buildCost));
     if (res.ok) s = res.state;
   }
 
@@ -180,7 +210,7 @@ function runBotStep(state, rng, aggression) {
     else if (s.buildingTier >= 2 && s.dirtyCash > 65_000) wantType = 'crypto_desk';
     else if (s.dirtyCash < 32_000) wantType = 'parcel_call';
 
-    const res = buildRoom(s, slot, wantType);
+    const res = buildRoom(s, slot, wantType, pickWallet(s, ROOMS[wantType].buildCost));
     if (res.ok) {
       s = res.state;
       break; // max 1 ops build per week
@@ -191,22 +221,27 @@ function runBotStep(state, rng, aggression) {
   const unmannedOps = Object.entries(s.rooms).find(
     ([, r]) => ROOMS[r.type]?.zone === 'ops' && !r.staffId
   );
-  if (unmannedOps && s.dirtyCash > 20_000) {
+  if (unmannedOps && (s.dirtyCash > 20_000 || s.cleanCash > 120_000)) {
     const idleStaff = s.staff.find((m) => !m.roomKey);
     if (idleStaff) {
       s = assignStaff(s, idleStaff.id, unmannedOps[0]).state;
     } else {
-      const hired = hireStaff(s, { skill: s.buildingTier >= 2 ? 2 : 1, roomKey: unmannedOps[0] }, rng);
+      const sk = s.buildingTier >= 2 ? 2 : 1;
+      const hired = hireStaff(
+        s,
+        { skill: sk, roomKey: unmannedOps[0], wallet: pickWallet(s, ECONOMY.HIRE_COST_BASE * sk) },
+        rng
+      );
       if (hired.ok) s = hired.state;
     }
   }
 
   // 10. Unlock scripts & rotate away from stale scripts (< 35%)
   if (!s.scripts.sc_romance?.unlocked && s.dirtyCash > 18_000) {
-    s = unlockScript(s, 'sc_romance').state;
+    s = unlockScript(s, 'sc_romance', pickWallet(s, SCRIPTS.sc_romance.unlockCost)).state;
   }
   if (s.buildingTier >= 2 && !s.scripts.sc_crypto?.unlocked && s.dirtyCash > 35_000) {
-    s = unlockScript(s, 'sc_crypto').state;
+    s = unlockScript(s, 'sc_crypto', pickWallet(s, SCRIPTS.sc_crypto.unlockCost)).state;
   }
 
   // Pick freshest high-value unlocked script for ops rooms
@@ -230,21 +265,22 @@ function runBotStep(state, rng, aggression) {
   }
 
   // 11. Upgrade rooms when rich
-  if (s.dirtyCash > 70_000) {
+  if (s.dirtyCash > 70_000 || s.cleanCash > 400_000) {
     const upgradable = Object.entries(s.rooms)
       .filter(([, r]) => r.level < ECONOMY.MAX_ROOM_LEVEL)
       .sort((a, b) => a[1].level - b[1].level)[0];
     if (upgradable) {
-      const up = upgradeRoom(s, upgradable[0]);
+      const upCost = Math.round(ROOMS[upgradable[1].type].buildCost * (ECONOMY.UPGRADE_COST_MULTS[upgradable[1].level] || 2));
+      const up = upgradeRoom(s, upgradable[0], pickWallet(s, upCost));
       if (up.ok) s = up.state;
     }
   }
 
   // 12. Tier 3 Connections
-  if (isTier3Unlocked(s) && s.dirtyCash > 80_000) {
-    if (!s.connections.copInformant) s = buyConnection(s, 'copInformant').state;
-    else if (!s.connections.pageAdmin) s = buyConnection(s, 'pageAdmin').state;
-    else if (!s.connections.relocator) s = buyConnection(s, 'relocator').state;
+  if (isTier3Unlocked(s) && (s.dirtyCash > 80_000 || s.cleanCash > 450_000)) {
+    if (!s.connections.copInformant) s = buyConnection(s, 'copInformant', pickWallet(s, 45_000)).state;
+    else if (!s.connections.pageAdmin) s = buyConnection(s, 'pageAdmin', pickWallet(s, 55_000)).state;
+    else if (!s.connections.relocator) s = buyConnection(s, 'relocator', pickWallet(s, 40_000)).state;
   }
 
   // 13. Adjust F1 launder targets: keep working capital in dirtyCash, launder surplus!

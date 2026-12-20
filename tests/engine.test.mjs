@@ -50,6 +50,8 @@ import {
   isEventEligible,
   pickRandomEvent,
   getEventChoiceAvailability,
+  getDirtySpendHeat,
+  canAffordCost,
   retireNow,
   tickWeek
 } from '../src/engine.js';
@@ -737,7 +739,8 @@ test('v1.4 Event Resolution: unaffordable dirtyCash guard, anti-softlock fallbac
   assert.equal(paidCash.outcome, 'paid_dirty_cash');
   assert.equal(paidCash.state.resources.sims, 5);
   assert.equal(paidCash.state.dirtyCash, 4_000);
-  assert.equal(paidCash.state.heat, 42);
+  // 50 + 1 (dirty spend heat for 6,000) - 8 (event relief) = 43
+  assert.equal(paidCash.state.heat, 43);
 
   // ev_bank_mule_check: 50% gamble (fail -1 mule / win +5,000 dirtyCash)
   const evBank = EVENTS_POOL.find((e) => e.id === 'ev_bank_mule_check');
@@ -791,4 +794,103 @@ test('v1.4 Event Resolution: unaffordable dirtyCash guard, anti-softlock fallbac
   assert.equal(droppedMule.ok, true);
   assert.equal(droppedMule.state.resources.mules, 0);
   assert.equal(droppedMule.state.heat, 6);
+});
+
+test('v1.4.4 Dual-Wallet Spending: cleanCash (+0 Heat) vs dirtyCash (+Heat formula) and auto-fallback on events/raids', () => {
+  // Verify dirty spend Heat formula: Math.min(6, Math.max(1, Math.round(cost / 5000)))
+  assert.equal(getDirtySpendHeat(0), 0);
+  assert.equal(getDirtySpendHeat(5_000), 1);
+  assert.equal(getDirtySpendHeat(10_000), 2);
+  assert.equal(getDirtySpendHeat(20_000), 4);
+  assert.equal(getDirtySpendHeat(50_000), 6);
+
+  // 1) Paying with cleanCash ('clean'): deducts cleanCash and adds +0 Heat
+  let cleanState = createInitialState();
+  cleanState.buildingTier = 2;
+  cleanState.cleanCash = 200_000;
+  cleanState.dirtyCash = 0;
+  cleanState.heat = 10;
+
+  const builtClean = buildRoom(cleanState, 'F1_1', 'boba', 'clean'); // 18,000
+  assert.equal(builtClean.ok, true);
+  assert.equal(builtClean.walletUsed, 'clean');
+  assert.equal(builtClean.heatAdded, 0);
+  assert.equal(builtClean.state.cleanCash, 182_000);
+  assert.equal(builtClean.state.heat, 10);
+
+  const hiredClean = hireStaff(builtClean.state, { skill: 1, name: 'น้องคลีน', wallet: 'clean' }, QUIET_RNG); // 5,000
+  assert.equal(hiredClean.ok, true);
+  assert.equal(hiredClean.walletUsed, 'clean');
+  assert.equal(hiredClean.heatAdded, 0);
+  assert.equal(hiredClean.state.cleanCash, 177_000);
+  assert.equal(hiredClean.state.heat, 10);
+
+  const scriptClean = unlockScript(hiredClean.state, 'sc_romance', 'clean'); // 8,000
+  assert.equal(scriptClean.ok, true);
+  assert.equal(scriptClean.state.heat, 10);
+
+  const resClean = buyResource(scriptClean.state, 'sims', 1, 'clean'); // 4,000
+  assert.equal(resClean.ok, true);
+  assert.equal(resClean.state.heat, 10);
+
+  // 2) Paying with dirtyCash ('dirty'): deducts dirtyCash and adds Heat per formula
+  let dirtyState = createInitialState();
+  dirtyState.buildingTier = 2;
+  dirtyState.cleanCash = 0;
+  dirtyState.dirtyCash = 100_000;
+  dirtyState.heat = 10;
+
+  const builtDirty = buildRoom(dirtyState, 'F1_1', 'boba', 'dirty'); // 18,000 -> round(3.6) = +4 Heat
+  assert.equal(builtDirty.ok, true);
+  assert.equal(builtDirty.walletUsed, 'dirty');
+  assert.equal(builtDirty.heatAdded, 4);
+  assert.equal(builtDirty.state.dirtyCash, 82_000);
+  assert.equal(builtDirty.state.heat, 14);
+
+  const hiredDirty = hireStaff(builtDirty.state, { skill: 1, name: 'น้องเทา', wallet: 'dirty' }, QUIET_RNG); // 5,000 -> +1 Heat
+  assert.equal(hiredDirty.ok, true);
+  assert.equal(hiredDirty.heatAdded, 1);
+  assert.equal(hiredDirty.state.heat, 15);
+
+  const upDirty = upgradeRoom(hiredDirty.state, 'F1_1', 'dirty'); // 18,000 * 1.8 = 32,400 -> capped at +6 Heat
+  assert.equal(upDirty.ok, true);
+  assert.equal(upDirty.heatAdded, 6);
+  assert.equal(upDirty.state.heat, 21);
+
+  // 3) Event & Raid auto-fallback to cleanCash (+0 Heat) when dirtyCash is short (anti-softlock)
+  const evMeter = EVENTS_POOL.find((e) => e.id === 'ev_electric_meter');
+  let evState = createInitialState();
+  evState.dirtyCash = 0;
+  evState.cleanCash = 20_000;
+  evState.heat = 30;
+  evState.pendingEvent = evMeter;
+  const avail = getEventChoiceAvailability(evState, evMeter);
+  assert.equal(avail[0].selectable, true);
+  assert.equal(avail[0].willUseCleanFallback, true);
+  const evRes = resolveEvent(evState, 0);
+  assert.equal(evRes.ok, true);
+  assert.equal(evRes.walletUsed, 'clean');
+  assert.equal(evRes.heatAdded, 0);
+  assert.equal(evRes.state.cleanCash, 15_000);
+  assert.equal(evRes.state.heat, 27); // 30 - 3, +0 dirty spend heat
+
+  let raidState = createInitialState();
+  raidState.dirtyCash = 0;
+  raidState.cleanCash = 50_000;
+  raidState.heat = 100;
+  raidState.pendingEvent = { id: 'ev_police_raid', type: 'police_raid' };
+  assert.equal(canAffordCost(raidState, 30_000, 'dirty', { allowFallback: true }), true);
+  const raidRes = resolveRaid(raidState, 'bribe');
+  assert.equal(raidRes.ok, true);
+  assert.equal(raidRes.walletUsed, 'clean');
+  assert.equal(raidRes.state.cleanCash, 20_000);
+  assert.equal(raidRes.state.heat, 50);
+
+  // 4) Building tier upgrade still strictly requires cleanCash
+  let tierState = createInitialState();
+  tierState.cleanCash = 0;
+  tierState.dirtyCash = 200_000;
+  const blockedTier = upgradeBuilding(tierState);
+  assert.equal(blockedTier.ok, false);
+  assert.equal(blockedTier.error, 'INSUFFICIENT_CLEAN_CASH');
 });

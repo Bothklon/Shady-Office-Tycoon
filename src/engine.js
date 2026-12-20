@@ -463,8 +463,58 @@ export function getRoomLegitIncome(state, roomKey) {
   return Math.round(def.legitIncome * newsMult);
 }
 
+/** Calculate extra Heat when spending dirtyCash directly: min 1%, max 6% per transaction */
+export function getDirtySpendHeat(cost) {
+  const c = Math.max(0, safeNum(cost, 0));
+  if (c <= 0) return 0;
+  return Math.min(6, Math.max(1, Math.round(c / 5000)));
+}
+
+/** Check if player can afford a cost from the chosen wallet (or either wallet if allowFallback) */
+export function canAffordCost(state, cost, wallet = 'dirty', { allowFallback = false } = {}) {
+  const c = Math.max(0, safeNum(cost, 0));
+  if (c <= 0) return true;
+  if (wallet === 'clean') {
+    return state.cleanCash >= c || (allowFallback && state.dirtyCash >= c);
+  }
+  return state.dirtyCash >= c || (allowFallback && state.cleanCash >= c);
+}
+
+/** Internal helper: deduct cost from cleanCash (+0 Heat) or dirtyCash (+Heat) */
+function spendFromWallet(next, cost, wallet = 'dirty', { applyDirtyHeat = true, allowFallback = false } = {}) {
+  const c = Math.max(0, safeNum(cost, 0));
+  if (c <= 0) return { ok: true, walletUsed: wallet === 'clean' ? 'clean' : 'dirty', heatAdded: 0 };
+
+  let useWallet = wallet === 'clean' ? 'clean' : 'dirty';
+  if (useWallet === 'clean' && next.cleanCash < c) {
+    if (allowFallback && next.dirtyCash >= c) {
+      useWallet = 'dirty';
+    } else {
+      return { ok: false, error: 'INSUFFICIENT_CLEAN_CASH' };
+    }
+  } else if (useWallet === 'dirty' && next.dirtyCash < c) {
+    if (allowFallback && next.cleanCash >= c) {
+      useWallet = 'clean';
+    } else {
+      return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH' };
+    }
+  }
+
+  let heatAdded = 0;
+  if (useWallet === 'clean') {
+    next.cleanCash -= c;
+  } else {
+    next.dirtyCash -= c;
+    if (applyDirtyHeat) {
+      heatAdded = getDirtySpendHeat(c);
+      next.heat = clamp(next.heat + heatAdded, 0, 100);
+    }
+  }
+  return { ok: true, walletUsed: useWallet, heatAdded };
+}
+
 /** Build a room on an empty valid slot */
-export function buildRoom(state, roomKey, roomType) {
+export function buildRoom(state, roomKey, roomType, wallet = 'dirty') {
   const parsed = parseRoomKey(roomKey);
   const def = ROOMS[roomType];
   if (!parsed || !def) return { ok: false, error: 'INVALID_ROOM', state };
@@ -476,10 +526,9 @@ export function buildRoom(state, roomKey, roomType) {
   if (state.rooms[roomKey]) return { ok: false, error: 'SLOT_OCCUPIED', state };
 
   const cost = getEffectiveRoomCost(state, roomType);
-  if (state.dirtyCash < cost) return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
-
   const next = clone(state);
-  next.dirtyCash -= cost;
+  const paid = spendFromWallet(next, cost, wallet);
+  if (!paid.ok) return { ok: false, error: paid.error, state };
 
   const newRoom = { type: roomType, level: 1 };
   if (def.zone === 'front') {
@@ -492,11 +541,11 @@ export function buildRoom(state, roomKey, roomType) {
   }
 
   next.rooms[roomKey] = newRoom;
-  return { ok: true, cost, state: next };
+  return { ok: true, cost, walletUsed: paid.walletUsed, heatAdded: paid.heatAdded, state: next };
 }
 
 /** Upgrade an existing room (Level 1 -> 2 -> 3) */
-export function upgradeRoom(state, roomKey) {
+export function upgradeRoom(state, roomKey, wallet = 'dirty') {
   const room = state.rooms?.[roomKey];
   if (!room) return { ok: false, error: 'ROOM_NOT_FOUND', state };
   if (room.level >= ECONOMY.MAX_ROOM_LEVEL) return { ok: false, error: 'MAX_LEVEL', state };
@@ -504,10 +553,10 @@ export function upgradeRoom(state, roomKey) {
   const baseCost = getEffectiveRoomCost(state, room.type);
   const mult = ECONOMY.UPGRADE_COST_MULTS[room.level] || 1.5;
   const cost = Math.round(baseCost * mult);
-  if (state.dirtyCash < cost) return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
-
   const next = clone(state);
-  next.dirtyCash -= cost;
+  const paid = spendFromWallet(next, cost, wallet);
+  if (!paid.ok) return { ok: false, error: paid.error, state };
+
   next.rooms[roomKey].level += 1;
 
   if (ROOMS[room.type]?.zone === 'front') {
@@ -516,7 +565,7 @@ export function upgradeRoom(state, roomKey) {
       next.rooms[roomKey].launderTarget = nextCap;
     }
   }
-  return { ok: true, cost, state: next };
+  return { ok: true, cost, walletUsed: paid.walletUsed, heatAdded: paid.heatAdded, state: next };
 }
 
 /** Demolish a room for 50% refund of build cost (Anti-softlock) */
@@ -547,17 +596,18 @@ export function setLaunderTarget(state, roomKey, target) {
   return { ok: true, state: next };
 }
 
-/** Unlock a basic script with dirtyCash */
-export function unlockScript(state, scriptId) {
+/** Unlock a basic script with cleanCash (+0 Heat) or dirtyCash (+Heat) */
+export function unlockScript(state, scriptId, wallet = 'dirty') {
   const def = SCRIPTS[scriptId];
   if (!def || def.isCrafted) return { ok: false, error: 'INVALID_SCRIPT', state };
   if (state.scripts[scriptId]?.unlocked) return { ok: false, error: 'ALREADY_UNLOCKED', state };
-  if (state.dirtyCash < def.unlockCost) return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
 
   const next = clone(state);
-  next.dirtyCash -= def.unlockCost;
+  const paid = spendFromWallet(next, def.unlockCost, wallet);
+  if (!paid.ok) return { ok: false, error: paid.error, state };
+
   next.scripts[scriptId] = { unlocked: true, freshness: 100 };
-  return { ok: true, state: next };
+  return { ok: true, cost: def.unlockCost, walletUsed: paid.walletUsed, heatAdded: paid.heatAdded, state: next };
 }
 
 /** Assign script to an ops room */
@@ -572,7 +622,7 @@ export function setRoomScript(state, roomKey, scriptId) {
 }
 
 /** Start R&D script crafting (requires rd_lab on B1, takes 2 weeks) */
-export function startRdCraft(state, targetScriptId) {
+export function startRdCraft(state, targetScriptId, wallet = 'dirty') {
   const def = SCRIPTS[targetScriptId];
   if (!def || !def.isCrafted) return { ok: false, error: 'NOT_CRAFTABLE', state };
   if (state.scripts[targetScriptId]?.unlocked) return { ok: false, error: 'ALREADY_UNLOCKED', state };
@@ -590,19 +640,20 @@ export function startRdCraft(state, targetScriptId) {
   if (def.requiresRoom && !Object.values(state.rooms).some((r) => r.type === def.requiresRoom)) {
     return { ok: false, error: 'MISSING_PREREQ_ROOM', state };
   }
-  if (state.dirtyCash < def.craftCost) return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
 
   const next = clone(state);
-  next.dirtyCash -= def.craftCost;
+  const paid = spendFromWallet(next, def.craftCost, wallet);
+  if (!paid.ok) return { ok: false, error: paid.error, state };
+
   next.rdQueue = { targetScriptId, weeksLeft: def.craftWeeks || 2 };
-  return { ok: true, state: next };
+  return { ok: true, cost: def.craftCost, walletUsed: paid.walletUsed, heatAdded: paid.heatAdded, state: next };
 }
 
 /** Hire a new staff member and optionally assign to an ops room */
 export function hireStaff(state, options = {}, rng = Math.random) {
   const skill = Math.round(clamp(safeNum(options.skill, 1), 1, 3));
   const hireCost = ECONOMY.HIRE_COST_BASE * skill;
-  if (state.dirtyCash < hireCost) return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
+  const wallet = options.wallet || 'dirty';
 
   const traitKeys = Object.keys(STAFF_TRAITS);
   const trait = STAFF_TRAITS[options.trait]
@@ -612,7 +663,8 @@ export function hireStaff(state, options = {}, rng = Math.random) {
     options.name || STAFF_NAMES[Math.floor(rng() * STAFF_NAMES.length)];
 
   const next = clone(state);
-  next.dirtyCash -= hireCost;
+  const paid = spendFromWallet(next, hireCost, wallet);
+  if (!paid.ok) return { ok: false, error: paid.error, state };
 
   const newId = `st_${next.staff.length + 1}_${next.week}`;
   const roomKey =
@@ -640,7 +692,7 @@ export function hireStaff(state, options = {}, rng = Math.random) {
     next.rooms[roomKey].staffId = newId;
   }
 
-  return { ok: true, staff: member, state: next };
+  return { ok: true, staff: member, cost: hireCost, walletUsed: paid.walletUsed, heatAdded: paid.heatAdded, state: next };
 }
 
 /** Assign existing staff member to an ops room (or unassign with null) */
@@ -676,7 +728,7 @@ export function assignStaff(state, staffId, roomKey) {
 }
 
 /** Investigate / fire a suspected snitch (Section 5.4) */
-export function investigateStaff(state, staffId, { payHushMoney = true } = {}) {
+export function investigateStaff(state, staffId, { payHushMoney = true, wallet = 'dirty' } = {}) {
   const idx = state.staff.findIndex((s) => s.id === staffId);
   if (idx === -1) return { ok: false, error: 'STAFF_NOT_FOUND', state };
 
@@ -696,9 +748,11 @@ export function investigateStaff(state, staffId, { payHushMoney = true } = {}) {
     next.stats.snitchesCaught += 1;
 
     const hushCost = getEffectiveHushCost(next);
-    if (payHushMoney && next.dirtyCash >= hushCost) {
-      next.dirtyCash -= hushCost;
-      return { ok: true, caught: true, paidHush: true, state: next };
+    if (payHushMoney) {
+      const paid = spendFromWallet(next, hushCost, wallet, { applyDirtyHeat: false, allowFallback: true });
+      if (paid.ok) {
+        return { ok: true, caught: true, paidHush: true, walletUsed: paid.walletUsed, state: next };
+      }
     }
     // Risk exposé if not paying hush money
     next.heat = clamp(next.heat + ECONOMY.SNITCH_EXPOSE_HEAT, 0, 100);
@@ -710,19 +764,19 @@ export function investigateStaff(state, staffId, { payHushMoney = true } = {}) {
   return { ok: true, caught: false, state: next };
 }
 
-/** Buy resource packs (leads, sims, mules) with dirtyCash */
-export function buyResource(state, resourceType, packs = 1) {
+/** Buy resource packs (leads, sims, mules) with cleanCash (+0 Heat) or dirtyCash (+Heat) */
+export function buyResource(state, resourceType, packs = 1, wallet = 'dirty') {
   const pack = RESOURCE_PACKS[resourceType];
   const qty = Math.max(1, Math.round(safeNum(packs, 1)));
   if (!pack) return { ok: false, error: 'INVALID_RESOURCE', state };
 
   const totalCost = pack.cost * qty;
-  if (state.dirtyCash < totalCost) return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
-
   const next = clone(state);
-  next.dirtyCash -= totalCost;
+  const paid = spendFromWallet(next, totalCost, wallet);
+  if (!paid.ok) return { ok: false, error: paid.error, state };
+
   next.resources[resourceType] += pack.amount * qty;
-  return { ok: true, cost: totalCost, state: next };
+  return { ok: true, cost: totalCost, walletUsed: paid.walletUsed, heatAdded: paid.heatAdded, state: next };
 }
 
 /** Upgrade building tier (1 -> 2: 80k clean, 2 -> 3: 300k clean & Year 3 / week >= 97) */
@@ -755,17 +809,18 @@ export function upgradeBuilding(state) {
 }
 
 /** Buy a Tier 3 connection */
-export function buyConnection(state, connKey) {
+export function buyConnection(state, connKey, wallet = 'dirty') {
   const def = CONNECTIONS[connKey];
   if (!def) return { ok: false, error: 'INVALID_CONNECTION', state };
   if (!isTier3Unlocked(state)) return { ok: false, error: 'TIER3_LOCKED', state };
   if (state.connections[connKey]) return { ok: false, error: 'ALREADY_OWNED', state };
-  if (state.dirtyCash < def.cost) return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
 
   const next = clone(state);
-  next.dirtyCash -= def.cost;
+  const paid = spendFromWallet(next, def.cost, wallet);
+  if (!paid.ok) return { ok: false, error: paid.error, state };
+
   next.connections[connKey] = true;
-  return { ok: true, state: next };
+  return { ok: true, cost: def.cost, walletUsed: paid.walletUsed, heatAdded: paid.heatAdded, state: next };
 }
 
 /** Use Shredder emergency burn (-12 Heat, 8-week cooldown) */
@@ -783,20 +838,19 @@ export function useShredderBurn(state) {
   return { ok: true, state: next };
 }
 
-/** Use Page Admin spin (-15 Heat, costs dirtyCash, 6-week cooldown) */
-export function usePageAdminSpin(state) {
+/** Use Page Admin spin (-15 Heat, 6-week cooldown) */
+export function usePageAdminSpin(state, wallet = 'dirty') {
   if (!state.connections?.pageAdmin) return { ok: false, error: 'NO_PAGE_ADMIN', state };
   if ((state.pageAdminCooldown || 0) > 0) return { ok: false, error: 'ON_COOLDOWN', state };
-  if (state.dirtyCash < ECONOMY.PAGE_ADMIN_SPIN_COST) {
-    return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
-  }
 
   const next = clone(state);
-  next.dirtyCash -= ECONOMY.PAGE_ADMIN_SPIN_COST;
+  const paid = spendFromWallet(next, ECONOMY.PAGE_ADMIN_SPIN_COST, wallet, { applyDirtyHeat: false });
+  if (!paid.ok) return { ok: false, error: paid.error, state };
+
   next.pageAdminCooldown = ECONOMY.PAGE_ADMIN_COOLDOWN_WEEKS;
   next.heat = clamp(next.heat - ECONOMY.PAGE_ADMIN_SPIN_HEAT, 0, 100);
   if (next.heat < 100) next.raidAlertWeeks = 0;
-  return { ok: true, state: next };
+  return { ok: true, walletUsed: paid.walletUsed, state: next };
 }
 
 /** Toggle Overdrive (allowed only on Payday — Week 4 of month) */
@@ -832,13 +886,13 @@ export function repayDebt(state, amount) {
 }
 
 /** Voluntary relocation ("ทุบหม้อข้าวย้ายฐาน") to reset Heat to 15% anytime */
-export function relocateBase(state) {
+export function relocateBase(state, wallet = 'dirty') {
   if (state.ending) return { ok: false, error: 'ALREADY_ENDED', state };
   const cost = getEffectiveRelocateCost(state);
-  if (state.dirtyCash < cost) return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
-
   const next = clone(state);
-  next.dirtyCash -= cost;
+  const paid = spendFromWallet(next, cost, wallet, { applyDirtyHeat: false });
+  if (!paid.ok) return { ok: false, error: paid.error, state };
+
   next.heat = 15;
   next.morale = clamp(next.morale - 8, 0, 100);
   next.raidAlertWeeks = 0;
@@ -846,20 +900,17 @@ export function relocateBase(state) {
   if (next.pendingEvent?.type === 'police_raid') {
     next.pendingEvent = null;
   }
-  return { ok: true, cost, state: next };
+  return { ok: true, cost, walletUsed: paid.walletUsed, state: next };
 }
 
 /** Tier 3 Rival Gang Sabotage: tip_police | bot_spam | poach_staff */
-export function sabotageRival(state, rivalId, actionId, rng = Math.random) {
+export function sabotageRival(state, rivalId, actionId, rng = Math.random, wallet = 'dirty') {
   if (!isTier3Unlocked(state)) return { ok: false, error: 'TIER3_LOCKED', state };
   const actionDef = RIVAL_ACTIONS[actionId];
   if (!actionDef) return { ok: false, error: 'INVALID_ACTION', state };
 
   const idx = (state.rivals || []).findIndex((rv) => rv.id === rivalId);
   if (idx === -1) return { ok: false, error: 'RIVAL_NOT_FOUND', state };
-  if (state.dirtyCash < actionDef.cost) {
-    return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
-  }
 
   const next = clone(state);
   const rival = next.rivals[idx];
@@ -868,23 +919,26 @@ export function sabotageRival(state, rivalId, actionId, rng = Math.random) {
     if (rival.raidedWeeksLeft > 0) {
       return { ok: false, error: 'RIVAL_ALREADY_RAIDED', state };
     }
-    next.dirtyCash -= actionDef.cost;
+    const paid = spendFromWallet(next, actionDef.cost, wallet);
+    if (!paid.ok) return { ok: false, error: paid.error, state };
     rival.raidedWeeksLeft = 4;
     rival.hostility = clamp(rival.hostility - 25, 0, 100);
     next.heat = clamp(next.heat - 3, 0, 100);
-    return { ok: true, actionId, state: next };
+    return { ok: true, actionId, walletUsed: paid.walletUsed, heatAdded: paid.heatAdded, state: next };
   }
 
   if (actionId === 'bot_spam') {
-    next.dirtyCash -= actionDef.cost;
+    const paid = spendFromWallet(next, actionDef.cost, wallet);
+    if (!paid.ok) return { ok: false, error: paid.error, state };
     next.dirtyCash += 6_000;
     rival.power = Math.max(10, rival.power - 10);
     rival.hostility = clamp(rival.hostility - 20, 0, 100);
-    return { ok: true, actionId, state: next };
+    return { ok: true, actionId, walletUsed: paid.walletUsed, heatAdded: paid.heatAdded, state: next };
   }
 
   if (actionId === 'poach_staff') {
-    next.dirtyCash -= actionDef.cost;
+    const paid = spendFromWallet(next, actionDef.cost, wallet);
+    if (!paid.ok) return { ok: false, error: paid.error, state };
     rival.power = Math.max(10, rival.power - 8);
     rival.hostility = clamp(rival.hostility + 15, 0, 100);
 
@@ -905,38 +959,38 @@ export function sabotageRival(state, rivalId, actionId, rng = Math.random) {
       roomKey: null
     };
     next.staff.push(member);
-    return { ok: true, actionId, staff: member, state: next };
+    return { ok: true, actionId, staff: member, walletUsed: paid.walletUsed, heatAdded: paid.heatAdded, state: next };
   }
 
   return { ok: false, error: 'INVALID_ACTION', state };
 }
 
-/** Resolve Police Raid when Heat >= 100 (Section 5.5) */
-export function resolveRaid(state, choice) {
+/** Resolve Police Raid when Heat >= 100 (Section 5.5; auto-falls back to cleanCash if dirtyCash short) */
+export function resolveRaid(state, choice, wallet = 'dirty') {
   const next = clone(state);
   const bribeCost = getEffectiveBribeCost(next);
   const relocateCost = getEffectiveRelocateCost(next);
 
   if (choice === 'bribe') {
-    if (next.dirtyCash < bribeCost) return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
-    next.dirtyCash -= bribeCost;
+    const paid = spendFromWallet(next, bribeCost, wallet, { applyDirtyHeat: false, allowFallback: true });
+    if (!paid.ok) return { ok: false, error: paid.error, state };
     next.heat = 50;
     next.morale = clamp(next.morale - 10, 0, 100);
     if (next.resources.mules > 0) next.resources.mules -= 1;
     next.raidAlertWeeks = 0;
     next.pendingEvent = null;
-    return { ok: true, outcome: 'bribed', state: next };
+    return { ok: true, outcome: 'bribed', walletUsed: paid.walletUsed, state: next };
   }
 
   if (choice === 'relocate') {
-    if (next.dirtyCash < relocateCost) return { ok: false, error: 'INSUFFICIENT_DIRTY_CASH', state };
-    next.dirtyCash -= relocateCost;
+    const paid = spendFromWallet(next, relocateCost, wallet, { applyDirtyHeat: false, allowFallback: true });
+    if (!paid.ok) return { ok: false, error: paid.error, state };
     next.heat = 15;
     next.morale = clamp(next.morale - 8, 0, 100);
     next.raidAlertWeeks = 0;
     next.stats.relocations += 1;
     next.pendingEvent = null;
-    return { ok: true, outcome: 'relocated', state: next };
+    return { ok: true, outcome: 'relocated', walletUsed: paid.walletUsed, state: next };
   }
 
   if (choice === 'surrender') {
@@ -979,19 +1033,21 @@ export function pickRandomEvent(state, rng = Math.random) {
   return candidates[idx];
 }
 
-/** Check if player can afford a single event choice */
+/** Check if player can afford a single event choice (dirtyCash OR cleanCash fallback) */
 export function canAffordEventChoice(state, choice) {
   if (!choice) return false;
   if (choice.simsCost > 0) {
     const hasSims = (state.resources?.sims || 0) >= choice.simsCost;
     if (hasSims) return true;
     if (choice.fallbackDirtyCash < 0) {
-      return state.dirtyCash >= -choice.fallbackDirtyCash;
+      const cost = -choice.fallbackDirtyCash;
+      return state.dirtyCash >= cost || state.cleanCash >= cost;
     }
     return false;
   }
   if (choice.dirtyCash < 0) {
-    return state.dirtyCash >= -choice.dirtyCash;
+    const cost = -choice.dirtyCash;
+    return state.dirtyCash >= cost || state.cleanCash >= cost;
   }
   return true;
 }
@@ -1005,10 +1061,17 @@ export function getEventChoiceAvailability(state, ev) {
   const items = choices.map((choice) => {
     const affordable = canAffordEventChoice(state, choice);
     let reason = null;
+    let willUseCleanFallback = false;
     if (!affordable) {
       reason = choice.simsCost > 0 ? 'INSUFFICIENT_SIMS_AND_DIRTY_CASH' : 'INSUFFICIENT_DIRTY_CASH';
+    } else if (choice.simsCost > 0 && (state.resources?.sims || 0) < choice.simsCost && choice.fallbackDirtyCash < 0) {
+      const cost = -choice.fallbackDirtyCash;
+      if (state.dirtyCash < cost && state.cleanCash >= cost) willUseCleanFallback = true;
+    } else if (choice.dirtyCash < 0) {
+      const cost = -choice.dirtyCash;
+      if (state.dirtyCash < cost && state.cleanCash >= cost) willUseCleanFallback = true;
     }
-    return { affordable, selectable: affordable, fallback: false, reason };
+    return { affordable, selectable: affordable, fallback: false, willUseCleanFallback, reason };
   });
 
   if (items.length > 0 && !items.some((item) => item.selectable)) {
@@ -1034,13 +1097,13 @@ export function getEventChoiceAvailability(state, ev) {
   return items;
 }
 
-/** Resolve a pending satirical event */
-export function resolveEvent(state, choiceIndex, rng = Math.random) {
+/** Resolve a pending satirical event (supports wallet='clean' or 'dirty', auto-falls back to cleanCash if dirtyCash short) */
+export function resolveEvent(state, choiceIndex, rng = Math.random, wallet = 'dirty') {
   const ev = state.pendingEvent;
   if (!ev) return { ok: false, error: 'NO_PENDING_EVENT', state };
   if (ev.type === 'police_raid') {
     const map = ['bribe', 'relocate', 'surrender'];
-    return resolveRaid(state, map[choiceIndex] || 'surrender');
+    return resolveRaid(state, map[choiceIndex] || 'surrender', wallet);
   }
 
   const choice = ev.choices?.[choiceIndex];
@@ -1053,20 +1116,40 @@ export function resolveEvent(state, choiceIndex, rng = Math.random) {
 
   const next = clone(state);
   let outcome = null;
+  let walletUsed = null;
+  let heatAdded = 0;
 
   if (choice.simsCost > 0) {
     if (next.resources.sims >= choice.simsCost) {
       next.resources.sims = Math.max(0, next.resources.sims - choice.simsCost);
       outcome = 'paid_sims';
     } else if (choice.fallbackDirtyCash < 0) {
-      next.dirtyCash = Math.max(0, next.dirtyCash + choice.fallbackDirtyCash);
-      outcome = 'paid_dirty_cash';
+      const cost = -choice.fallbackDirtyCash;
+      const paid = spendFromWallet(next, cost, wallet, { applyDirtyHeat: true, allowFallback: true });
+      if (paid.ok) {
+        walletUsed = paid.walletUsed;
+        heatAdded += paid.heatAdded;
+        outcome = paid.walletUsed === 'clean' ? 'paid_clean_cash' : 'paid_dirty_cash';
+      } else {
+        next.dirtyCash = Math.max(0, next.dirtyCash - cost);
+        outcome = 'paid_dirty_cash';
+      }
     }
   }
 
   if (choice.dirtyCash) {
-    next.dirtyCash = Math.max(0, next.dirtyCash + choice.dirtyCash);
-    if (choice.dirtyCash > 0) {
+    if (choice.dirtyCash < 0) {
+      const cost = -choice.dirtyCash;
+      const paid = spendFromWallet(next, cost, wallet, { applyDirtyHeat: true, allowFallback: true });
+      if (paid.ok) {
+        walletUsed = paid.walletUsed;
+        heatAdded += paid.heatAdded;
+      } else {
+        // Anti-softlock fallback when neither wallet covers the cheapest choice
+        next.dirtyCash = Math.max(0, next.dirtyCash - cost);
+      }
+    } else {
+      next.dirtyCash = Math.max(0, next.dirtyCash + choice.dirtyCash);
       next.stats.totalDirtyEarned += choice.dirtyCash;
     }
   }
@@ -1123,7 +1206,7 @@ export function resolveEvent(state, choiceIndex, rng = Math.random) {
   }
 
   next.pendingEvent = null;
-  return { ok: true, outcome, state: next };
+  return { ok: true, outcome, walletUsed, heatAdded, state: next };
 }
 
 /** Retire early once cleanCash >= 5,000,000 (Ending A or Ending C) */
