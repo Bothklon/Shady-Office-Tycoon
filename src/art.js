@@ -321,7 +321,13 @@ const PM_CHAR_ACC = {
     '<rect x="20.5" y="39" width="4.5" height="12" rx="2" fill="#5CE1FF"/>' +
     '<rect x="72.5" y="35" width="9.5" height="20" rx="4.5" fill="#3B4252" stroke="#231A14" stroke-width="1.9"/>' +
     '<rect x="75" y="39" width="4.5" height="12" rx="2" fill="#5CE1FF"/>',
-  cap: '<path d="M26 30Q26 5 50 5t24 25z" fill="#C2463C"/><path d="M24 28h40q16 0 18 5H24z" fill="#9C342C"/>'
+  cap: '<path d="M26 30Q26 5 50 5t24 25z" fill="#C2463C"/><path d="M24 28h40q16 0 18 5H24z" fill="#9C342C"/>',
+  shades:
+    '<rect x="31" y="42" width="16" height="10" rx="3" fill="#181A1F" stroke="#231A14" stroke-width="1.8"/>' +
+    '<rect x="53" y="42" width="16" height="10" rx="3" fill="#181A1F" stroke="#231A14" stroke-width="1.8"/>' +
+    '<line x1="47" y1="46" x2="53" y2="46" stroke="#231A14" stroke-width="2.2"/>' +
+    '<line x1="34" y1="45" x2="40" y2="45" stroke="#FFFDF7" stroke-width="1.4" opacity="0.55"/>' +
+    '<line x1="56" y1="45" x2="62" y2="45" stroke="#FFFDF7" stroke-width="1.4" opacity="0.55"/>'
 };
 
 const PM_CHAR_PROP = {
@@ -356,7 +362,17 @@ const PM_CHAR_PROP = {
   files:
     '<rect x="57" y="103" width="28" height="9" rx="1.5" fill="#D8B37C" stroke="#231A14" stroke-width="1.8"/>' +
     '<rect x="59" y="95" width="26" height="8" rx="1.5" fill="#F8F3E6" stroke="#231A14" stroke-width="1.8"/>' +
-    '<rect x="63" y="98" width="12" height="3" fill="#C84637"/>'
+    '<rect x="63" y="98" width="12" height="3" fill="#C84637"/>',
+  camera:
+    '<rect x="64" y="100" width="24" height="16" rx="3" fill="#2A282E" stroke="#231A14" stroke-width="2"/>' +
+    '<rect x="70" y="96" width="10" height="5" rx="1.5" fill="#46444C" stroke="#231A14" stroke-width="1.6"/>' +
+    '<circle cx="80" cy="108" r="5.5" fill="#5A6370" stroke="#FFFDF7" stroke-width="1.6"/>' +
+    '<circle cx="80" cy="108" r="2.2" fill="#7DE0FF"/>',
+  radio:
+    '<rect x="70" y="97" width="14" height="24" rx="2.5" fill="#26282E" stroke="#231A14" stroke-width="2"/>' +
+    '<line x1="77" y1="97" x2="77" y2="79" stroke="#231A14" stroke-width="3" stroke-linecap="round"/>' +
+    '<circle cx="77" cy="78" r="2.4" fill="#EF4444"/>' +
+    '<rect x="73" y="102" width="8" height="6" rx="1" fill="#5EEAD4"/>'
 };
 
 function pmCharFace(mood, dark) {
@@ -493,8 +509,8 @@ export function drawCharacter({
   const finalHairColor = hc || (typeof hair === 'string' && hair.startsWith('#') ? hair : hairColor);
   const finalMood = mood || (expression === 'calm' ? 'main' : expression);
 
-  const overHeadAcc = accList.filter((a) => a === 'cap' || a === 'headset' || a === 'overEar');
-  const bodyAcc = accList.filter((a) => a !== 'cap' && a !== 'headset' && a !== 'overEar');
+  const overHeadAcc = accList.filter((a) => a === 'cap' || a === 'headset' || a === 'overEar' || a === 'shades');
+  const bodyAcc = accList.filter((a) => a !== 'cap' && a !== 'headset' && a !== 'overEar' && a !== 'shades');
 
   const isSit = pose === 'sit';
   const legsBacking = isSit
@@ -3200,17 +3216,43 @@ export function renderStreetSceneSvg(heat) {
     <line x1="8" y1="49" x2="352" y2="49" stroke="${dashCol}" stroke-width="2.2" stroke-dasharray="16 12" opacity="0.75"/>
   `;
 
+  const walkerWrap = (charSvg) => `
+    <!-- Single Full-Map Sidewalk Walker (left -40px -> right 400px, guaranteed headroom inside 360x68) -->
+    <g class="street-walker-track">
+      <g class="street-walker-bob">
+        ${charSvg}
+      </g>
+    </g>
+  `;
+
   if (h >= 80) {
+    const officerWalker = walkerWrap(
+      drawCharacter({
+        x: 0,
+        y: 27.5,
+        scale: 0.138,
+        top: '#3B4A59',
+        legs: '#262B36',
+        hairStyle: 'short',
+        hc: '#26201D',
+        acc: ['vest', 'shades'],
+        skin: 1,
+        mood: 'focused',
+        prop: 'radio'
+      })
+    );
+
     return {
       cls: 'heat-high',
-      caption: 'Heat 80%+ · รถสายตรวจเปิดไซเรนวิ่งช้าๆ ตรวจพื้นที่หน้าตึก',
+      caption: 'Heat 80%+ · รถสายตรวจเปิดไซเรน + ตำรวจนอกเครื่องแบบเดินตรวจพื้นที่',
       svg: `
         <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
           ${streetBase('#9B9082', '#312F2E', '#C84637', '#E8B84A', '#FFD394')}
+          ${officerWalker}
 
-          <!-- Large Proportional Police Patrol Car (Paper-Cut Cream Backing) -->
+          <!-- Large Proportional Police Patrol Car (Paper-Cut Cream Backing, base x=0..136 -> full-map -160px..380px) -->
           <g class="street-patrol-drive">
-            <g transform="translate(36, 17)">
+            <g transform="translate(0, 17)">
               <ellipse cx="68" cy="41" rx="64" ry="5" fill="${PM_INK}" opacity="0.32"/>
               <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="${PM_CREAM}" stroke="${PM_CREAM}" stroke-width="4" stroke-linejoin="round"/>
               <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="#F8F3E6" stroke="${PM_INK}" stroke-width="1.8" stroke-linejoin="round"/>
@@ -3247,12 +3289,29 @@ export function renderStreetSceneSvg(heat) {
   }
 
   if (h >= 50) {
+    const gossipWalker = walkerWrap(
+      drawCharacter({
+        x: 0,
+        y: 27.5,
+        scale: 0.138,
+        top: '#D98E2B',
+        legs: '#343A46',
+        hairStyle: 'cap',
+        hc: '#2A221E',
+        acc: ['vest'],
+        skin: 1,
+        mood: 'focused',
+        prop: 'camera'
+      })
+    );
+
     return {
       cls: 'heat-mid',
-      caption: 'Heat 50–79% · รถตู้ติดฟิล์มดำจอดแช่ + แสงแฟลชเพจแฉจากกระจกรถ',
+      caption: 'Heat 50–79% · รถตู้ติดฟิล์มดำจอดแช่ + คนเพจแฉเดินด้อมๆ มองๆ',
       svg: `
         <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
           ${streetBase('#A89D8D', '#3B3835', '#D98E2B', '#EFE8D8', '#FFE49E')}
+          ${gossipWalker}
 
           <!-- Large Proportional Black Tinted Van (Paper-Cut Cream Backing) -->
           <g transform="translate(52, 15)">
@@ -3295,17 +3354,32 @@ export function renderStreetSceneSvg(heat) {
     };
   }
 
-  // Heat 0-49%: Quiet shophouse street with sidewalk props + a single casual compact car cruising gently
+  // Heat 0-49%: Quiet shophouse street with 1 casual passerby walking across + compact sedan cruising gently
+  const casualWalker = walkerWrap(
+    drawCharacter({
+      x: 0,
+      y: 27.5,
+      scale: 0.138,
+      top: '#2A9D8F',
+      legs: '#3B4C6E',
+      hairStyle: 'bob',
+      hc: '#3B2820',
+      mood: 'happy',
+      prop: 'cup'
+    })
+  );
+
   return {
     cls: '',
-    caption: 'Heat ปกติ · ถนนหน้าตึกเงียบสงบดี ไม่มีรถต้องสงสัย',
+    caption: 'Heat ปกติ · ถนนหน้าตึกเงียบสงบดี ลูกค้าเดินผ่านปกติ',
     svg: `
       <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
         ${streetBase('#B8AD9B', '#46433F', '#7A7268', '#EFE8D8')}
+        ${casualWalker}
 
-        <!-- Casual Compact Sedan Cruising Calmly (No Pedestrians) -->
+        <!-- Casual Compact Sedan Cruising Full-Map (base x=0..95 -> full-map -115px..380px) -->
         <g class="street-calm-drive">
-          <g transform="translate(120, 22)">
+          <g transform="translate(0, 22)">
             <ellipse cx="48" cy="35" rx="44" ry="4" fill="${PM_INK}" opacity="0.28"/>
             <path d="M10 15L23 5h42l14 10h12q4 0 4 4v12H4V19q0-4 6-4z" fill="${PM_CREAM}" stroke="${PM_CREAM}" stroke-width="3.6" stroke-linejoin="round"/>
             <path d="M10 15L23 5h42l14 10h12q4 0 4 4v12H4V19q0-4 6-4z" fill="#6D9B93" stroke="${PM_INK}" stroke-width="1.6" stroke-linejoin="round"/>

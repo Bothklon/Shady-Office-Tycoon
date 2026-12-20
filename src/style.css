@@ -1179,14 +1179,24 @@ html, body {
   50% { transform: translateX(10px); }
 }
 
+@keyframes street-walk-across {
+  0% { transform: translateX(-40px); }
+  100% { transform: translateX(400px); }
+}
+
+@keyframes street-walk-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-1.5px); }
+}
+
 @keyframes street-calm-cruise {
-  0%, 100% { transform: translateX(-24px); }
-  50% { transform: translateX(34px); }
+  0% { transform: translateX(-115px); }
+  100% { transform: translateX(380px); }
 }
 
 @keyframes street-patrol-crawl {
-  0%, 100% { transform: translateX(0px); }
-  50% { transform: translateX(26px); }
+  0% { transform: translateX(-160px); }
+  100% { transform: translateX(380px); }
 }
 
 @keyframes street-flash-blink {
@@ -1204,12 +1214,20 @@ html, body {
   50%, 100% { opacity: 1; }
 }
 
+.street-walker-track {
+  animation: street-walk-across 14s linear infinite;
+}
+
+.street-walker-bob {
+  animation: street-walk-bob 0.56s ease-in-out infinite;
+}
+
 .street-calm-drive {
-  animation: street-calm-cruise 9s ease-in-out infinite;
+  animation: street-calm-cruise 9.5s linear infinite;
 }
 
 .street-patrol-drive {
-  animation: street-patrol-crawl 6.5s ease-in-out infinite;
+  animation: street-patrol-crawl 10.5s linear infinite;
 }
 
 .street-flash {
@@ -1225,8 +1243,19 @@ html, body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .street-calm-drive,
-  .street-patrol-drive,
+  .street-walker-track {
+    animation: none !important;
+    transform: translateX(245px);
+  }
+  .street-calm-drive {
+    animation: none !important;
+    transform: translateX(130px);
+  }
+  .street-patrol-drive {
+    animation: none !important;
+    transform: translateX(42px);
+  }
+  .street-walker-bob,
   .street-flash,
   .beacon-red,
   .beacon-blue {
@@ -1611,12 +1640,14 @@ a.btn {
 /* v1.1 Paper Mall Scale Street Telemetry (pointer-events: none ALWAYS enforced) */
 .street-layer {
   pointer-events: none;
+  overflow: hidden;
 }
 
 .street-svg {
   display: block;
   width: 100%;
   height: 68px;
+  overflow: hidden;
   pointer-events: none;
 }
 
