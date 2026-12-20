@@ -128,14 +128,17 @@ export function redeemPromoCode(state, rawCode, { hostname = '' } = {}) {
   };
 }
 
-/** Detect Facebook / LINE / Instagram in-app browsers so we can show Safari/Chrome guide */
+/** Detect Facebook / LINE / Instagram / TikTok / WebView in-app browsers so we can show Safari/Chrome guide */
 export function detectInAppBrowser(userAgent = '', search = '') {
   if (String(search || '').includes('inapp=1')) {
     return { isInApp: true, appName: 'Facebook / LINE' };
   }
   const ua = String(userAgent || '');
-  if (/FBAN|FBAV|FB_IAB/i.test(ua)) return { isInApp: true, appName: 'Facebook' };
+  if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return { isInApp: true, appName: 'Facebook' };
   if (/Line\//i.test(ua)) return { isInApp: true, appName: 'LINE' };
   if (/Instagram/i.test(ua)) return { isInApp: true, appName: 'Instagram' };
+  if (/TikTok|musical_ly/i.test(ua)) return { isInApp: true, appName: 'TikTok' };
+  if (/MicroMessenger/i.test(ua)) return { isInApp: true, appName: 'WeChat' };
+  if (/;\s*wv\)/i.test(ua)) return { isInApp: true, appName: 'เบราว์เซอร์ในแอป' };
   return { isInApp: false, appName: '' };
 }

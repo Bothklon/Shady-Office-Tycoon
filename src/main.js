@@ -563,11 +563,23 @@ root.addEventListener('click', (e) => {
   if (action === 'copy-game-url') {
     const url = window.location.href.split('?')[0];
     if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(url).catch(() => {});
+      navigator.clipboard
+        .writeText(url)
+        .then(() => {
+          uiState.statusMsg = 'คัดลอกลิงก์เกมแล้ว! นำไปวางใน Safari หรือ Chrome ได้เลย';
+          uiState.statusError = false;
+          render();
+        })
+        .catch(() => {
+          uiState.statusMsg = 'คัดลอกอัตโนมัติไม่ได้ กรุณาแตะเมนู ⋯ แล้วเลือก "เปิดใน Safari / Chrome" แทนครับ';
+          uiState.statusError = true;
+          render();
+        });
+    } else {
+      uiState.statusMsg = 'กรุณาแตะเมนู ⋯ แล้วเลือก "เปิดใน Safari / Chrome" หรือคัดลอกลิงก์จากแถบด้านบนครับ';
+      uiState.statusError = false;
+      render();
     }
-    uiState.statusMsg = 'คัดลอกลิงก์เกมแล้ว! นำไปวางใน Safari หรือ Chrome ได้เลย';
-    uiState.statusError = false;
-    render();
     return;
   }
 

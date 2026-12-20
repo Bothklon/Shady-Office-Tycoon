@@ -617,5 +617,7 @@ test('Phase 5 Promo Codes: FNV-1a verification, duplicate guard, Soft Domain Loc
   // In-App Browser detection
   assert.equal(detectInAppBrowser('Mozilla/5.0 [FBAN/FBIOS;FBAV/400.0]').isInApp, true);
   assert.equal(detectInAppBrowser('Mozilla/5.0 Line/13.5.0').isInApp, true);
+  assert.equal(detectInAppBrowser('Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36').isInApp, true);
+  assert.equal(detectInAppBrowser('Mozilla/5.0 TikTok/33.0.0').isInApp, true);
   assert.equal(detectInAppBrowser('Mozilla/5.0 Safari/604.1').isInApp, false);
 });

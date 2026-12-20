@@ -30,7 +30,8 @@ import {
   renderBuildingCrownSvg,
   renderRoomSceneSvg,
   renderEmptySlotSvg,
-  renderStreetSceneSvg
+  renderStreetSceneSvg,
+  renderCoffeeSupportBadgeSvg
 } from './art.js';
 import { FANPAGE_URL, PROMO_REWARDS } from './codes.js';
 
@@ -135,6 +136,16 @@ function renderStartScreen(uiState) {
       <button type="button" class="btn btn-amber btn-block" data-action="start-new-game">
         เปิดตึกเริ่มเกมใหม่
       </button>
+
+      <div class="start-support-row">
+        <button type="button" class="btn coffee-btn" data-action="open-modal" data-modal="donate">
+          ${renderCoffeeSupportBadgeSvg()}
+          <span>เลี้ยงกาแฟผู้พัฒนา</span>
+        </button>
+        <button type="button" class="btn" data-action="open-modal" data-modal="inapp">
+          วิธีเปิด Safari/Chrome
+        </button>
+      </div>
     </div>
   `;
 }
@@ -806,6 +817,77 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
 }
 
 function renderModal(state, uiState, unlocked, badges) {
+  const closeHeader = (title) => `
+    <div class="modal-header">
+      <h2>${escapeHtml(title)}</h2>
+      <button type="button" class="btn" data-action="close-modal">ปิด</button>
+    </div>
+  `;
+
+  // Priority 0: Support & In-App Guide overlays (accessible from Start, Play, and Ending screens)
+  if (uiState.modal === 'inapp') {
+    return `
+      <div class="modal-backdrop">
+        <div class="modal-card">
+          ${closeHeader('เปิดใน Safari / Chrome กันเซฟหาย')}
+          <div class="modal-body">
+            <div class="status-msg is-error">
+              คุณกำลังเปิดเกมผ่านแอป ${escapeHtml(uiState.inAppName || 'Facebook / LINE')} ซึ่งอาจล้างเซฟอัตโนมัติเมื่อปิดแอป
+            </div>
+            <div class="section-box">
+              <h3 class="section-title">วิธีเปิดในเบราว์เซอร์หลัก</h3>
+              <ol class="unlock-list">
+                <li>แตะปุ่มเมนูจุด 3 จุด (<strong>⋯</strong> หรือ <strong>⋮</strong>) หรือปุ่มแชร์ที่มุมจอ</li>
+                <li>เลือก <strong>"เปิดใน Safari"</strong> (iPhone) หรือ <strong>"เปิดใน Chrome / เบราว์เซอร์"</strong> (Android)</li>
+                <li>หากมีเซฟค้างอยู่ ไปที่ <strong>ตั้งค่า › รหัสย้ายเครื่อง</strong> คัดลอกไปวางในเบราว์เซอร์ใหม่ได้ทันที</li>
+              </ol>
+            </div>
+            <img
+              class="inapp-guide-img"
+              src="assets/support/inapp-guide.jpg"
+              alt="ภาพสอนเปิดเกมใน Safari หรือ Chrome ช่วยกันเซฟหาย"
+              loading="lazy"
+            />
+            ${
+              uiState.statusMsg
+                ? `<div class="status-msg ${uiState.statusError ? 'is-error' : ''}">${escapeHtml(uiState.statusMsg)}</div>`
+                : ''
+            }
+            <button type="button" class="btn btn-primary btn-block" data-action="copy-game-url">
+              คัดลอกลิงก์เกมไปวางใน Chrome / Safari
+            </button>
+            <button type="button" class="btn btn-block" data-action="dismiss-inapp">
+              เข้าใจแล้ว เล่นต่อ
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (uiState.modal === 'donate') {
+    return `
+      <div class="modal-backdrop">
+        <div class="modal-card">
+          ${closeHeader('เลี้ยงกาแฟผู้พัฒนา')}
+          <div class="modal-body">
+            <div class="donate-qr-frame" style="text-align: center;">
+              <img src="donate-qr.jpg" alt="QR พร้อมเพย์ ค่ากาแฟผู้พัฒนา" class="donate-qr-img" />
+              <p style="margin: 0; font-size: 14px;">สแกนจ่ายด้วยแอปธนาคารไหนก็ได้ ใส่เท่าไหร่ก็ได้ เล่นฟรีทั้งเกม ไม่เลี้ยงก็เล่นต่อได้เหมือนเดิม</p>
+              <div class="muted-text">เล่นบนมือถือ: แคปจอนี้ไว้ แล้วเลือกภาพจากอัลบั้มในแอปธนาคาร</div>
+            </div>
+            <a class="btn btn-primary btn-block" href="${FANPAGE_URL}" target="_blank" rel="noopener noreferrer">
+              ไปที่เพจ facebook.com/bothklon
+            </a>
+            <button type="button" class="btn btn-block" data-action="close-modal">
+              กลับไปที่เกม
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   // Priority 1: Ending
   if (state.ending) {
     const info = {
@@ -840,6 +922,10 @@ function renderModal(state, uiState, unlocked, badges) {
             </div>
             <button type="button" class="btn btn-primary btn-block" data-action="back-to-start">
               เริ่มรอบใหม่
+            </button>
+            <button type="button" class="btn coffee-btn btn-block" data-action="open-modal" data-modal="donate">
+              ${renderCoffeeSupportBadgeSvg()}
+              <span>เลี้ยงกาแฟผู้พัฒนา</span>
             </button>
           </div>
         </div>
@@ -977,13 +1063,6 @@ function renderModal(state, uiState, unlocked, badges) {
 
   // Priority 5: Standard User Modals
   if (!uiState.modal) return '';
-
-  const closeHeader = (title) => `
-    <div class="modal-header">
-      <h2>${escapeHtml(title)}</h2>
-      <button type="button" class="btn" data-action="close-modal">ปิด</button>
-    </div>
-  `;
 
   if (uiState.modal === 'build') {
     const nextTier = BUILDING_TIERS[state.buildingTier + 1];
@@ -1207,63 +1286,6 @@ function renderModal(state, uiState, unlocked, badges) {
     `;
   }
 
-  if (uiState.modal === 'inapp') {
-    return `
-      <div class="modal-backdrop">
-        <div class="modal-card">
-          ${closeHeader('เปิดใน Safari / Chrome กันเซฟหาย')}
-          <div class="modal-body">
-            <div class="status-msg is-error">
-              คุณกำลังเปิดเกมผ่านแอป ${escapeHtml(uiState.inAppName || 'Facebook / LINE')} ซึ่งอาจล้างเซฟอัตโนมัติเมื่อปิดแอป
-            </div>
-            <div class="section-box">
-              <h3 class="section-title">วิธีเปิดในเบราว์เซอร์หลัก (3 ขั้นตอน)</h3>
-              <ol class="unlock-list">
-                <li>แตะปุ่มจุด 3 จุด (<strong>⋯</strong>) หรือปุ่มแชร์ที่มุมขวาบน/ขวาล่าง</li>
-                <li>เลือก <strong>"เปิดใน Safari"</strong> (iPhone) หรือ <strong>"เปิดใน Chrome / เบราว์เซอร์"</strong> (Android)</li>
-                <li>เล่นต่อได้ทันที ระบบจะจำเซฟในเครื่องให้อัตโนมัติ</li>
-              </ol>
-            </div>
-            ${
-              uiState.statusMsg
-                ? `<div class="status-msg">${escapeHtml(uiState.statusMsg)}</div>`
-                : ''
-            }
-            <button type="button" class="btn btn-primary btn-block" data-action="copy-game-url">
-              คัดลอกลิงก์เกมไปวางใน Chrome / Safari
-            </button>
-            <button type="button" class="btn btn-block" data-action="dismiss-inapp">
-              เข้าใจแล้ว ลองเล่นต่อตรงนี้
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  if (uiState.modal === 'donate') {
-    return `
-      <div class="modal-backdrop">
-        <div class="modal-card">
-          ${closeHeader('เลี้ยงกาแฟคนทำเกม')}
-          <div class="modal-body">
-            <div class="section-box" style="text-align: center;">
-              <p style="margin: 0;">ขอบคุณที่แวะมาเล่นเกมจากเพจ Bothklon ครับ! สนับสนุนค่ากาแฟคนทำเกมได้ตามสะดวกเลย</p>
-              <img src="donate-qr.jpg" alt="QR เลี้ยงกาแฟคนทำเกม" class="donate-qr-img" />
-              <div class="muted-text">สแกนได้ทุกแอปธนาคาร · หรือกดติดตามเพจฟรีๆ ก็ดีใจแล้วครับ</div>
-            </div>
-            <a class="btn btn-primary btn-block" href="${FANPAGE_URL}" target="_blank" rel="noopener noreferrer">
-              ไปที่เพจ facebook.com/bothklon
-            </a>
-            <button type="button" class="btn btn-block" data-action="open-modal" data-modal="settings">
-              กลับหน้าตั้งค่า
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
   if (uiState.modal === 'settings') {
     const audio = uiState.audioPrefs || { sfx: true, bgm: true };
     const redeemedCount = Array.isArray(state.redeemedCodes) ? state.redeemedCodes.length : 0;
@@ -1323,11 +1345,12 @@ function renderModal(state, uiState, unlocked, badges) {
             <div class="section-box">
               <h3 class="section-title">สนับสนุน & เปิดเบราว์เซอร์</h3>
               <div class="btn-row">
-                <button type="button" class="btn btn-amber" data-action="open-modal" data-modal="donate">
-                  เลี้ยงกาแฟคนทำเกม
+                <button type="button" class="btn coffee-btn" data-action="open-modal" data-modal="donate">
+                  ${renderCoffeeSupportBadgeSvg()}
+                  <span>เลี้ยงกาแฟผู้พัฒนา</span>
                 </button>
                 <button type="button" class="btn" data-action="open-modal" data-modal="inapp">
-                  วิธีเปิด Safari/Chrome
+                  ภาพสอนเปิด Safari/Chrome
                 </button>
               </div>
             </div>
@@ -1358,7 +1381,9 @@ function renderModal(state, uiState, unlocked, badges) {
 export function renderApp(root, state, uiState, timeSnap) {
   if (uiState.screen === 'start') {
     root.innerHTML = `${renderStartScreen(uiState)}${
-      uiState.modal === 'inapp' ? renderModal(state, uiState, getUnlockedFeatures(state), computeNotificationBadges(state)) : ''
+      uiState.modal === 'inapp' || uiState.modal === 'donate'
+        ? renderModal(state, uiState, getUnlockedFeatures(state), computeNotificationBadges(state))
+        : ''
     }`;
     return;
   }
