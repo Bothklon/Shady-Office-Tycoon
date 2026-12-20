@@ -31,7 +31,8 @@ import {
   renderRoomSceneSvg,
   renderEmptySlotSvg,
   renderStreetSceneSvg,
-  renderCoffeeSupportBadgeSvg
+  renderCoffeeSupportBadgeSvg,
+  drawCharacter
 } from './art.js';
 import { FANPAGE_URL, PROMO_REWARDS } from './codes.js';
 
@@ -81,6 +82,76 @@ function getSpeedLabel(timeSnap) {
   if (timeSnap.speed === 0) return '⏸ พัก';
   if (timeSnap.autoPaused) return timeSnap.speed === 2 ? '⏸ 2x' : '⏸ 1x';
   return timeSnap.speed === 2 ? '⏩ 2x' : '▶ 1x';
+}
+
+function renderRoomMiniIconSvg(roomId) {
+  const icons = {
+    laundry: '<rect x="3" y="3" width="14" height="14" rx="2.5" fill="#E8F4F1" stroke="#2B5B58" stroke-width="1.6"/><circle cx="10" cy="11" r="4" fill="#A9DDD3" stroke="#2B5B58" stroke-width="1.5"/><circle cx="6.5" cy="6" r="1" fill="#D98E2B"/>',
+    boba: '<path d="M6 6h8l-1 11H7z" fill="#F5DFC2" stroke="#7A4F24" stroke-width="1.5"/><line x1="10" y1="2.5" x2="11" y2="7" stroke="#2B5B58" stroke-width="1.8"/><circle cx="8.8" cy="14.5" r="1" fill="#3A281E"/><circle cx="11.2" cy="14.5" r="1" fill="#3A281E"/>',
+    art_gallery: '<rect x="3" y="4" width="14" height="12" rx="1.5" fill="#FBF5E6" stroke="#8C6239" stroke-width="1.6"/><path d="M5 13l3-4 2.5 2.5L13 8l2 5z" fill="#D98E2B"/>',
+    parcel_call: '<rect x="3" y="6" width="14" height="10" rx="2" fill="#F0D8B8" stroke="#6E4B28" stroke-width="1.5"/><path d="M3 9h14M10 6v10" stroke="#6E4B28" stroke-width="1.3"/>',
+    romance_chat: '<path d="M10 16.5C6 13.5 3.5 11.2 3.5 8.2A3.3 3.3 0 0 1 10 6.8a3.3 3.3 0 0 1 6.5 1.4c0 3-2.5 5.3-6.5 8.3z" fill="#E07A8B" stroke="#7A2E3B" stroke-width="1.4"/>',
+    crypto_desk: '<rect x="2.5" y="4" width="15" height="11" rx="2" fill="#233238" stroke="#2B5B58" stroke-width="1.5"/><path d="M5 12l3-3 2.2 1.8L14.5 6.5" fill="none" stroke="#5EEAD4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    ai_voice: '<rect x="7.5" y="3" width="5" height="8.5" rx="2.5" fill="#D6ECFA" stroke="#2D5A7B" stroke-width="1.5"/><path d="M5 10a5 5 0 0 0 10 0M10 15v2.5M7.5 17.5h5" fill="none" stroke="#2D5A7B" stroke-width="1.5" stroke-linecap="round"/>',
+    sim_farm: '<rect x="5" y="3" width="10" height="14" rx="2" fill="#F2D99B" stroke="#6B5323" stroke-width="1.5"/><rect x="7.5" y="8" width="5" height="6" rx="1" fill="#D98E2B"/>',
+    data_scrape: '<rect x="3.5" y="3.5" width="13" height="5" rx="1.5" fill="#DCE4E8" stroke="#3A4750" stroke-width="1.4"/><rect x="3.5" y="11" width="13" height="5" rx="1.5" fill="#DCE4E8" stroke="#3A4750" stroke-width="1.4"/><circle cx="6.5" cy="6" r="1" fill="#2A9D8F"/><circle cx="6.5" cy="13.5" r="1" fill="#D98E2B"/>',
+    shredder: '<rect x="3.5" y="6" width="13" height="6" rx="1.5" fill="#E4DCD2" stroke="#4A3F38" stroke-width="1.5"/><path d="M6 12v5M9 12v5M11.5 12v5M14 12v5" stroke="#C84637" stroke-width="1.4" stroke-linecap="round"/>',
+    rd_lab: '<path d="M8 3h4v4l3.5 7.5a2 2 0 0 1-1.8 2.8H6.3a2 2 0 0 1-1.8-2.8L8 7z" fill="#DFEFEA" stroke="#2B5B58" stroke-width="1.5"/>',
+    break_room: '<path d="M4.5 8h9v5.5a3.5 3.5 0 0 1-3.5 3.5H8a3.5 3.5 0 0 1-3.5-3.5z" fill="#F5DFC2" stroke="#6E4B28" stroke-width="1.5"/><path d="M13.5 9.5h1.8a2 2 0 0 1 0 4h-1.8" fill="none" stroke="#6E4B28" stroke-width="1.5"/>'
+  };
+  const body = icons[roomId] || '<rect x="4" y="4" width="12" height="12" rx="2" fill="#EFE6D5" stroke="#5C554E" stroke-width="1.5"/>';
+  return `<svg class="room-mini-icon" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">${body}</svg>`;
+}
+
+function renderStaffAvatarSvg(member) {
+  let seed = 0;
+  const raw = String(member?.id || member?.name || 'st');
+  for (let i = 0; i < raw.length; i += 1) seed = (seed * 31 + raw.charCodeAt(i)) >>> 0;
+  const shirts = ['#2B5B58', '#C86D51', '#5D6B8E', '#8E6A4E', '#7A5478', '#3F7D63'];
+  const hairs = ['short', 'side', 'bob', 'bun', 'spiky'];
+  const hairColors = ['#2A2230', '#3F2D21', '#1F2429', '#4A3326'];
+  const trait = member?.trait || '';
+  const bg = trait === 'sweet_talker' ? '#F6E8D8' : trait === 'tech_nerd' ? '#DFECEF' : trait === 'veteran' ? '#E9E2D4' : '#EFE7DB';
+  const charSvg = drawCharacter({
+    x: 50,
+    y: 170,
+    scale: 0.94,
+    shadow: false,
+    skin: seed % 3,
+    shirt: shirts[seed % shirts.length],
+    hairStyle: hairs[seed % hairs.length],
+    hairColor: hairColors[seed % hairColors.length],
+    glasses: trait === 'tech_nerd' || seed % 5 === 0,
+    mustache: trait === 'veteran' && seed % 2 === 0,
+    acc: trait === 'sweet_talker' ? ['headset'] : [],
+    mood: member?.loyalty < 35 ? 'worried' : 'main'
+  });
+  return `
+    <svg class="staff-avatar-svg" viewBox="0 0 100 100" width="44" height="44" aria-hidden="true">
+      <rect x="0" y="0" width="100" height="100" rx="22" fill="${bg}"/>
+      ${charSvg}
+    </svg>
+  `;
+}
+
+function renderPadlockIconSvg() {
+  return `
+    <svg class="ending-lock-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" aria-hidden="true">
+      <path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10" stroke="#8C8378" stroke-width="2" stroke-linecap="round"/>
+      <rect x="5" y="10" width="14" height="10.5" rx="2.5" fill="#D9D1C4" stroke="#8C8378" stroke-width="1.8"/>
+      <circle cx="12" cy="15.2" r="1.4" fill="#6E665D"/>
+    </svg>
+  `;
+}
+
+function renderEndingMedalIconSvg(endingId) {
+  if (endingId === 'A_RETIRED') {
+    return `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true"><path d="M4 17h16l-1.5-8.5-4 3.2L12 6l-2.5 5.7-4-3.2z" fill="#E8B84A" stroke="#7A5212" stroke-width="1.6" stroke-linejoin="round"/><rect x="5" y="17.5" width="14" height="2.5" rx="1" fill="#C78A22"/></svg>`;
+  }
+  if (endingId === 'C_LEGIT') {
+    return `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#D9F0E8" stroke="#236B4D" stroke-width="1.8"/><path d="M8 12.4l2.7 2.8 5.4-5.8" stroke="#236B4D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+  return `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" aria-hidden="true"><rect x="4" y="4.5" width="16" height="15" rx="2.5" fill="#F4D7D3" stroke="#A63428" stroke-width="1.7"/><path d="M8.5 4.5v15M12 4.5v15M15.5 4.5v15" stroke="#A63428" stroke-width="1.6"/></svg>`;
 }
 
 function renderStartScreen(uiState) {
@@ -242,11 +313,21 @@ function renderBuildingStage(state, uiState) {
           : ''
       }
 
-      <div class="stage-header-bar">
-        <span class="stage-tier-pill num">${escapeHtml(tierDef.name)} · Tier ${state.buildingTier}</span>
-        <button type="button" class="btn stage-zoom-btn" data-action="toggle-zoom" aria-label="ซูมตึก">
-          ${uiState.zoomOut ? 'ซูม +' : 'ซูม -'}
-        </button>
+      <div class="stage-zoom-float" aria-label="ควบคุมซูมตึก">
+        <button
+          type="button"
+          class="btn zoom-float-btn"
+          data-action="zoom-in"
+          aria-label="ซูมเข้า"
+          ${!uiState.zoomOut ? 'disabled' : ''}
+        >+</button>
+        <button
+          type="button"
+          class="btn zoom-float-btn"
+          data-action="zoom-out"
+          aria-label="ซูมออก"
+          ${uiState.zoomOut ? 'disabled' : ''}
+        >−</button>
       </div>
 
       <div class="building-scroll">
@@ -335,15 +416,20 @@ function renderStaffModal(state, uiState, unlocked, badges) {
                 : '';
 
             return `
-              <div class="item-card">
-                <div class="row-between">
-                  <strong>${escapeHtml(m.name)} · Lv.${m.skill}</strong>
-                  <span class="tag-pill">${escapeHtml(tDef?.name || m.trait)}</span>
+              <div class="item-card staff-card">
+                <div class="staff-card-head">
+                  <div class="staff-avatar-wrap">${renderStaffAvatarSvg(m)}</div>
+                  <div class="staff-card-info">
+                    <div class="row-between">
+                      <strong>${escapeHtml(m.name)} · Lv.${m.skill}</strong>
+                      <span class="tag-pill trait-pill">${escapeHtml(tDef?.name || m.trait)}</span>
+                    </div>
+                    <div class="muted-text">${escapeHtml(tDef?.desc || '')} · ห้อง: ${m.roomKey || 'ว่าง'} · เงินเดือน ${fmtFull(m.salary)}</div>
+                  </div>
                 </div>
-                <div class="muted-text">${escapeHtml(tDef?.desc || '')} · ห้อง: ${m.roomKey || 'ว่าง'} · เงินเดือน ${fmtFull(m.salary)}</div>
                 <div class="num">
                   <div class="row-between">
-                    <span>ความภักดี (Loyalty)</span>
+                    <span class="muted-text">ความภักดี (Loyalty)</span>
                     <strong>${loyaltyPct}%${loyaltyPct < 35 && unlocked.snitchSystem ? ' · เสี่ยงเป็นหนอน!' : ''}</strong>
                   </div>
                   <div class="meter-track">
@@ -506,7 +592,7 @@ function renderStaffModal(state, uiState, unlocked, badges) {
       <div class="modal-card">
         <div class="modal-header">
           <h2>${unlocked.resources ? 'คน · คลังของ · ทางรอด' : 'พนักงาน · ทางรอด'}</h2>
-          <button type="button" class="btn" data-action="close-modal">ปิด</button>
+          <button type="button" class="btn modal-close-btn" data-action="close-modal">ปิด</button>
         </div>
         ${tabsHtml}
         <div class="modal-body">
@@ -557,11 +643,16 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
   if (activeTab === 'scripts') {
     const payday = isPaydayWeek(state.week);
     const hasRdLab = Object.values(state.rooms).some((r) => r.type === 'rd_lab');
+    const usedScriptIds = new Set(
+      Object.values(state.rooms)
+        .filter((r) => r.scriptId && r.staffId)
+        .map((r) => r.scriptId)
+    );
     const basicScripts = Object.values(SCRIPTS).filter((s) => !s.isCrafted);
     const craftedScripts = Object.values(SCRIPTS).filter((s) => s.isCrafted);
 
     bodyHtml = `
-      <div class="section-box">
+      <div class="section-box accent-card accent-amber">
         <div class="row-between">
           <h3 class="section-title">โหมดเร่งยอด (สัปดาห์ที่ 4)</h3>
           <button
@@ -580,6 +671,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
         ${basicScripts
           .map((sc) => {
             const owned = state.scripts[sc.id];
+            const inUse = usedScriptIds.has(sc.id);
             if (owned?.unlocked) {
               const fresh = Math.round(owned.freshness);
               const barCls = fresh < 30 ? 'is-danger' : fresh < 60 ? 'is-warn' : '';
@@ -587,7 +679,10 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
                 <div class="item-card num">
                   <div class="row-between">
                     <strong>${escapeHtml(sc.name)}</strong>
-                    <span class="tag-pill ${fresh < 30 ? 'is-danger' : 'is-ok'}">สดใหม่ ${fresh}%</span>
+                    <div class="pill-group">
+                      ${inUse ? '<span class="tag-pill is-active-use">กำลังใช้งาน</span>' : ''}
+                      <span class="tag-pill ${fresh < 30 ? 'is-danger' : 'is-ok'}">สดใหม่ ${fresh}%</span>
+                    </div>
                   </div>
                   <div class="meter-track"><div class="meter-fill ${barCls}" style="width: ${fresh}%;"></div></div>
                   <div class="muted-text">รายได้ x${sc.incomeMult} · Heat x${sc.heatMult}${fresh < 30 ? ' · มุกเก่าแล้ว! สลับสคริปต์พักไว้' : ''}</div>
@@ -800,7 +895,7 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
       <div class="modal-card">
         <div class="modal-header">
           <h2>${unlocked.rivals ? 'สคริปต์ · สายสัมพันธ์ · คู่แข่ง' : unlocked.rdLab ? 'สคริปต์ & ห้อง R&D' : 'สคริปต์ & เร่งยอด'}</h2>
-          <button type="button" class="btn" data-action="close-modal">ปิด</button>
+          <button type="button" class="btn modal-close-btn" data-action="close-modal">ปิด</button>
         </div>
         ${tabsHtml}
         <div class="modal-body">
@@ -820,7 +915,7 @@ function renderModal(state, uiState, unlocked, badges) {
   const closeHeader = (title) => `
     <div class="modal-header">
       <h2>${escapeHtml(title)}</h2>
-      <button type="button" class="btn" data-action="close-modal">ปิด</button>
+      <button type="button" class="btn modal-close-btn" data-action="close-modal">ปิด</button>
     </div>
   `;
 
@@ -1082,7 +1177,7 @@ function renderModal(state, uiState, unlocked, badges) {
             }
             ${
               nextTier
-                ? `<div class="section-box num">
+                ? `<div class="section-box accent-card accent-amber num">
                     <h3 class="section-title">ย้ายขึ้นตึกใหม่ → ${escapeHtml(nextTier.name)} (Tier ${nextTier.tier})</h3>
                     <div>ใช้เงินขาว ${fmtFull(nextTier.upgradeCleanCost)} บาท ${tier3LockedByYear ? '· ปลดล็อกปีที่ 3 (สัปดาห์ 97)' : ''}</div>
                     <div class="muted-text">${
@@ -1099,10 +1194,10 @@ function renderModal(state, uiState, unlocked, badges) {
                       ย้ายขึ้น Tier ${nextTier.tier} (${fmtFull(nextTier.upgradeCleanCost)} ขาว)
                     </button>
                   </div>`
-                : '<div class="section-box"><strong>อัปเกรดตึกสูงสุด (Tier 3) แล้ว</strong></div>'
+                : '<div class="section-box accent-card accent-teal"><strong>อัปเกรดตึกสูงสุด (Tier 3) แล้ว</strong></div>'
             }
 
-            <div class="section-box num">
+            <div class="section-box accent-card accent-danger num">
               <div class="row-between">
                 <h3 class="section-title">ทุบหม้อข้าวย้ายฐานหนีตำรวจ</h3>
                 <span class="tag-pill ${state.heat >= 80 ? 'is-danger' : ''}">Heat ${Math.round(state.heat)}%</span>
@@ -1123,19 +1218,31 @@ function renderModal(state, uiState, unlocked, badges) {
               ${roomsList
                 .map((r) => {
                   const cost = getEffectiveRoomCost(state, r.id);
+                  const floorBadge =
+                    r.zone === 'front'
+                      ? '<span class="floor-badge floor-badge-f1">ชั้น F1</span>'
+                      : r.zone === 'ops'
+                      ? '<span class="floor-badge floor-badge-ops">ชั้น F2+</span>'
+                      : '<span class="floor-badge floor-badge-b1">ชั้น B1</span>';
                   const detail =
                     r.zone === 'front'
-                      ? `ชั้น F1 | ฟอก ${fmtCompact(r.cleanCap)} | สุจริต ${fmtCompact(r.legitIncome)}`
+                      ? `ฟอก ${fmtCompact(r.cleanCap)}/ส. · สุจริต ${fmtCompact(r.legitIncome)}`
                       : r.zone === 'ops'
-                      ? `ชั้น F2-F4 | ฐาน ${fmtCompact(r.baseIncome)} | Heat +${r.baseHeat}`
-                      : `ชั้น B1 | สนับสนุน`;
+                      ? `ฐาน ${fmtCompact(r.baseIncome)}/ส. · Heat +${r.baseHeat}`
+                      : 'ห้องสนับสนุนชั้นใต้ดิน';
                   return `
-                    <div class="item-card">
+                    <div class="item-card room-build-card">
                       <div class="row-between">
-                        <strong>${escapeHtml(r.name)}</strong>
-                        <span class="num">${fmtFull(cost)} เทา</span>
+                        <div class="room-title-group">
+                          ${renderRoomMiniIconSvg(r.id)}
+                          <strong>${escapeHtml(r.name)}</strong>
+                        </div>
+                        <span class="num room-cost-text">${fmtFull(cost)} เทา</span>
                       </div>
-                      <div class="muted-text">${detail}</div>
+                      <div class="row-between">
+                        ${floorBadge}
+                        <span class="muted-text">${detail}</span>
+                      </div>
                       <button
                         type="button"
                         class="btn btn-primary btn-block"
@@ -1264,21 +1371,44 @@ function renderModal(state, uiState, unlocked, badges) {
   }
 
   if (uiState.modal === 'codex') {
+    const unlockedEndings = new Set(state.codex.endingsUnlocked || []);
+    const endingsCatalog = [
+      { id: 'A_RETIRED', code: 'Ending A', label: 'ตำนานสายเทา' },
+      { id: 'C_LEGIT', code: 'Ending C', label: 'กลับใจสุจริต' },
+      { id: 'B_ARRESTED', code: 'Ending B', label: 'กินข้าวแดง' }
+    ];
     return `
       <div class="modal-backdrop">
         <div class="modal-card">
           ${closeHeader('ทำเนียบบอส')}
           <div class="modal-body num">
-            <div class="section-box">
-              <div class="row-between"><span>เงินเทาสะสม</span><strong>${fmtFull(state.stats.totalDirtyEarned)} บาท</strong></div>
-              <div class="row-between"><span>เงินขาวจากหน้าร้าน</span><strong>${fmtFull(state.stats.totalCleanFromFront)} บาท</strong></div>
-              <div class="row-between"><span>เงินขาวจากการฟอก</span><strong>${fmtFull(state.stats.totalCleanFromScam)} บาท</strong></div>
-              <div class="row-between"><span>จับหนอนสำเร็จ</span><strong>${state.stats.snitchesCaught} คน</strong></div>
-              <div class="row-between"><span>ย้ายฐานหนี</span><strong>${state.stats.relocations} ครั้ง</strong></div>
+            <div class="section-box stat-list">
+              <h3 class="section-title">สถิติการบริหาร</h3>
+              <div class="stat-row"><span>เงินเทาสะสม</span><strong>${fmtFull(state.stats.totalDirtyEarned)} บาท</strong></div>
+              <div class="stat-row"><span>เงินขาวจากหน้าร้าน</span><strong>${fmtFull(state.stats.totalCleanFromFront)} บาท</strong></div>
+              <div class="stat-row"><span>เงินขาวจากการฟอก</span><strong>${fmtFull(state.stats.totalCleanFromScam)} บาท</strong></div>
+              <div class="stat-row"><span>จับหนอนสำเร็จ</span><strong>${state.stats.snitchesCaught} คน</strong></div>
+              <div class="stat-row"><span>ย้ายฐานหนี</span><strong>${state.stats.relocations} ครั้ง</strong></div>
             </div>
             <div class="section-box">
-              <h3 class="section-title">ฉากจบที่ปลดล็อก</h3>
-              <div>${state.codex.endingsUnlocked.length ? state.codex.endingsUnlocked.join(', ') : 'ยังไม่มี'}</div>
+              <div class="row-between">
+                <h3 class="section-title">ฉากจบที่ปลดล็อก</h3>
+                <span class="tag-pill">${unlockedEndings.size} / 3</span>
+              </div>
+              <div class="ending-grid">
+                ${endingsCatalog
+                  .map((e) => {
+                    const isOpen = unlockedEndings.has(e.id);
+                    return `
+                      <div class="ending-badge ${isOpen ? `is-unlocked ending-${e.id.toLowerCase()}` : 'is-locked'}">
+                        <div class="ending-badge-icon">${isOpen ? renderEndingMedalIconSvg(e.id) : renderPadlockIconSvg()}</div>
+                        <div class="ending-badge-code">${e.code}</div>
+                        <div class="ending-badge-label">${isOpen ? e.label : '???'}</div>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
             </div>
           </div>
         </div>
@@ -1412,31 +1542,39 @@ export function renderApp(root, state, uiState, timeSnap) {
 
   root.innerHTML = `
     <header class="top-hud">
-      <div class="hud-row-1">
-        <div class="wallet-box wallet-clean num">
-          <span class="wallet-label">ขาว / 5M</span>
-          <span class="wallet-val">${fmtCompact(state.cleanCash)}</span>
+      <div class="hud-top-row">
+        <div class="hud-meta-group num">
+          <span class="hud-time">ปี${cal.year} ด.${cal.month} ส.${cal.weekOfMonth}</span>
+          <span class="hud-sep" aria-hidden="true">·</span>
+          <span class="hud-morale">ขวัญ ${Math.round(state.morale)}%</span>
         </div>
-        <div class="wallet-box wallet-dirty num">
-          <span class="wallet-label">เงินเทา</span>
-          <span class="wallet-val">${fmtCompact(state.dirtyCash)}</span>
+        <div class="hud-btn-group">
+          <button type="button" class="btn hud-dark-btn" data-action="open-modal" data-modal="codex">ทำเนียบ</button>
+          <button type="button" class="btn hud-dark-btn" data-action="open-modal" data-modal="settings">ตั้งค่า</button>
         </div>
-        <button type="button" class="btn hud-icon-btn" data-action="open-modal" data-modal="codex">ทำเนียบ</button>
-        <button type="button" class="btn hud-icon-btn" data-action="open-modal" data-modal="settings">ตั้งค่า</button>
       </div>
 
-      <div class="hud-row-2">
+      <div class="hud-heat-row">
         <div class="heat-wrap">
           <div class="heat-header num">
-            <span>Heat${state.raidAlertWeeks > 0 ? ` (เตือน ${state.raidAlertWeeks}ส.)` : state.connections.copInformant ? ' (มีสาย)' : ''}</span>
-            <span>${heatPct}%</span>
+            <span>Heat${state.raidAlertWeeks > 0 ? ` · เตือน ${state.raidAlertWeeks}ส.` : state.connections.copInformant ? ' · มีสาย' : ''}</span>
+            <strong class="heat-pct ${heatCls}">${heatPct}%</strong>
           </div>
           <div class="heat-bar-track">
             <div class="heat-bar-fill ${heatCls}" style="width: ${heatPct}%;"></div>
           </div>
         </div>
-        <div class="hud-chip num">ปี${cal.year} ด.${cal.month} ส.${cal.weekOfMonth}</div>
-        <div class="hud-chip num">ขวัญ ${Math.round(state.morale)}%</div>
+      </div>
+
+      <div class="hud-wallet-row">
+        <div class="wallet-pill wallet-clean num">
+          <span class="wallet-label">เงินขาว / 5M</span>
+          <span class="wallet-val">${fmtCompact(state.cleanCash)}</span>
+        </div>
+        <div class="wallet-pill wallet-dirty num">
+          <span class="wallet-label">เงินเทา</span>
+          <span class="wallet-val">${fmtCompact(state.dirtyCash)}</span>
+        </div>
       </div>
 
       <div class="news-ticker" role="status">

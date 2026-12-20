@@ -220,6 +220,18 @@ root.addEventListener('click', (e) => {
     return;
   }
 
+  if (action === 'zoom-in') {
+    uiState.zoomOut = false;
+    render();
+    return;
+  }
+
+  if (action === 'zoom-out') {
+    uiState.zoomOut = true;
+    render();
+    return;
+  }
+
   if (action === 'open-modal') {
     uiState.modal = btn.dataset.modal;
     uiState.placementRoomType = null;
