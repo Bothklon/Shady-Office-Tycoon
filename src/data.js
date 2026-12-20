@@ -514,7 +514,7 @@ export const EVENTS_POOL = [
     isVictimScold: false,
     choices: [
       {
-        label: 'ขายสูตรอาหารต่อเลย! (+6,000 เงินขาว, ขวัญ +4)',
+        label: 'ขายสูตรอาหารต่อเลย! (+6,000 เงิน, ขวัญ +4)',
         cleanCash: 6_000,
         morale: 4,
         heat: -2

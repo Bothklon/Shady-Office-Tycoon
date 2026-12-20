@@ -49,6 +49,23 @@ const root = document.getElementById('app');
 const timeCtrl = createTimeController(1);
 const audioCtrl = createAudioController();
 const inAppInfo = detectInAppBrowser(navigator.userAgent, window.location.search);
+const TUTORIAL_SEEN_KEY = 'shady_tutorial_seen';
+
+function hasSeenTutorial() {
+  try {
+    return window.localStorage.getItem(TUTORIAL_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markTutorialSeen() {
+  try {
+    window.localStorage.setItem(TUTORIAL_SEEN_KEY, '1');
+  } catch {
+    // Ignore storage errors in restricted/private browsing contexts
+  }
+}
 
 let savedGame = loadLocalSave();
 let gameState = savedGame || createInitialState();
@@ -58,7 +75,9 @@ const uiState = {
   bossName: gameState.bossName || 'บอสใหญ่',
   selectedArchetype: gameState.archetype || 'sales',
   hasSavedGame: Boolean(savedGame),
-  modal: inAppInfo.isInApp ? 'inapp' : null, // null | "build" | "room" | "staff" | "scripts" | "codex" | "settings" | "donate" | "inapp"
+  modal: inAppInfo.isInApp ? 'inapp' : null, // null | "tutorial" | "build" | "room" | "staff" | "scripts" | "codex" | "settings" | "donate" | "inapp"
+  tutorialStep: 0,
+  tutorialReturnSpeed: null,
   inAppName: inAppInfo.appName,
   audioPrefs: audioCtrl.getPrefs(),
   promoCodeDraft: '',
@@ -109,6 +128,27 @@ function syncPauseFlags() {
   timeCtrl.setPauseFlag('placementMode', Boolean(uiState.placementRoomType));
   timeCtrl.setPauseFlag('hidden', document.visibilityState === 'hidden');
   timeCtrl.setPauseFlag('ended', Boolean(gameState.ending));
+}
+
+function openTutorial(defaultReturnSpeed = null) {
+  uiState.tutorialReturnSpeed =
+    typeof defaultReturnSpeed === 'number' ? defaultReturnSpeed : timeCtrl.getSnapshot().speed;
+  uiState.tutorialStep = 0;
+  uiState.modal = 'tutorial';
+  uiState.placementRoomType = null;
+  uiState.confirmFireStaffId = null;
+  uiState.statusMsg = '';
+  uiState.statusError = false;
+}
+
+function closeTutorial() {
+  markTutorialSeen();
+  uiState.modal = null;
+  const targetSpeed =
+    typeof uiState.tutorialReturnSpeed === 'number' ? uiState.tutorialReturnSpeed : 1;
+  uiState.tutorialReturnSpeed = null;
+  timeCtrl.setSpeed(targetSpeed);
+  render();
 }
 
 function render() {
@@ -180,6 +220,9 @@ root.addEventListener('click', (e) => {
     uiState.placementRoomType = null;
     timeCtrl.resetProgress();
     timeCtrl.setSpeed(1);
+    if (!hasSeenTutorial()) {
+      openTutorial(1);
+    }
     render();
     return;
   }
@@ -193,8 +236,47 @@ root.addEventListener('click', (e) => {
       uiState.monthlyReport = null;
       uiState.placementRoomType = null;
       timeCtrl.resetProgress();
+      if (!hasSeenTutorial()) {
+        openTutorial(timeCtrl.getSnapshot().speed || 1);
+      }
       render();
     }
+    return;
+  }
+
+  if (action === 'open-tutorial') {
+    openTutorial();
+    render();
+    return;
+  }
+
+  if (action === 'tutorial-prev') {
+    uiState.tutorialStep = Math.max(0, (uiState.tutorialStep || 0) - 1);
+    render();
+    return;
+  }
+
+  if (action === 'tutorial-next') {
+    if ((uiState.tutorialStep || 0) < 2) {
+      uiState.tutorialStep = (uiState.tutorialStep || 0) + 1;
+      render();
+    } else {
+      closeTutorial();
+    }
+    return;
+  }
+
+  if (action === 'tutorial-goto') {
+    const step = Number(btn.dataset.step);
+    if (Number.isInteger(step) && step >= 0 && step <= 2) {
+      uiState.tutorialStep = step;
+      render();
+    }
+    return;
+  }
+
+  if (action === 'tutorial-close') {
+    closeTutorial();
     return;
   }
 

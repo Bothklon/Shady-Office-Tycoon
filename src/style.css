@@ -1959,3 +1959,115 @@ a.btn {
     height: 54px;
   }
 }
+
+/* v1.3.1 Tutorial Modal (Papercut Tactile 3D-Flat, zero time tick while open) */
+.tutorial-modal-card {
+  max-width: 366px;
+}
+
+.tutorial-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tutorial-step-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #363F42;
+  color: #FFE4A8;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.tutorial-body {
+  gap: 10px;
+}
+
+.tutorial-pause-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #E8DEC9;
+  color: #4E4337;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.tutorial-card-box {
+  gap: 10px;
+  padding: 13px;
+}
+
+.tutorial-art-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+.tutorial-card-badge {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #EFE6D5;
+  color: #5C4E3E;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.tutorial-card-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: #242B2D;
+  line-height: 1.45;
+}
+
+.tutorial-card-text {
+  margin: 0;
+  font-size: 15px;
+  color: #3A322C;
+  line-height: 1.55;
+}
+
+.tutorial-dots-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.tutorial-dot {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #CFC3AE;
+  cursor: pointer;
+  transition: width 0.15s ease, background-color 0.15s ease;
+}
+
+.tutorial-dot.is-active {
+  width: 28px;
+  background: var(--neon-teal);
+}
+
+.tutorial-nav-row > .btn {
+  min-height: 46px;
+  font-size: 15px;
+  line-height: 1.45;
+}

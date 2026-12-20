@@ -160,7 +160,7 @@ function renderStartScreen(uiState) {
     <div class="start-screen">
       <div class="start-header">
         <h1>ออฟฟิศสายเทาตลกร้าย</h1>
-        <p>ปั้นเงินขาวครบ 5,000,000 บาทใน 5 ปี (240 สัปดาห์)</p>
+        <p>ปั้นเงินครบ 5,000,000 บาทใน 5 ปี (240 สัปดาห์)</p>
       </div>
 
       ${
@@ -911,6 +911,96 @@ function renderScriptsModal(state, uiState, unlocked, badges) {
   `;
 }
 
+const TUTORIAL_CARDS = [
+  {
+    badge: '1 · เป้าหมายหลัก',
+    title: 'ฟอกเงินให้ครบ 5 ล้านบาท',
+    bodyHtml:
+      'ห้องสายเทา (ชั้น F2+) ปั๊ม <strong>เงินเทา</strong> → ร้านบังหน้า (ชั้น F1) ฟอกเป็น <strong>เงิน</strong> เก็บเงินให้ครบ <strong>5 ล้านบาท</strong> ภายใน <strong>5 ปี (240 สัปดาห์)</strong>!'
+  },
+  {
+    badge: '2 · เอาตัวรอด',
+    title: 'คุมเกจ Heat หนีตำรวจ',
+    bodyHtml:
+      'ปั่นงานหนักเกินไปเกจ <strong>Heat</strong> จะพุ่ง! ทะลุ 50% เพจแฉเริ่มจับตา ทะลุ 80% สายตรวจลงพื้นที่ — สร้างห้องชั้นใต้ดิน <strong>B1</strong> หรือพักงานเพื่อลด Heat'
+  },
+  {
+    badge: '3 · บริหารทีม',
+    title: 'จัดคนเข้าห้อง & สลับมุกใหม่',
+    bodyHtml:
+      'กดปุ่ม <strong>พนักงาน</strong> เพื่อส่งคนเข้าห้อง (ห้องไม่มีคน = ปิดไฟว่างงาน) และกดปุ่ม <strong>สคริปต์</strong> เปลี่ยนมุกใหม่เมื่อมุกเก่าเริ่มซ้ำ ไม่งั้นรายได้จะตก!'
+  }
+];
+
+function renderTutorialIllustration(step) {
+  if (step === 0) {
+    return `
+      <svg class="tutorial-art-svg" viewBox="0 0 280 96" aria-hidden="true">
+        <rect x="0" y="0" width="280" height="96" rx="10" fill="#F6EFE2" />
+        <rect x="10" y="16" width="78" height="62" rx="8" fill="#E8DFD1" stroke="#3A322C" stroke-width="1.4" />
+        <rect x="10" y="16" width="78" height="18" rx="8" fill="#5D4E86" />
+        <text x="49" y="28" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFDF7">ชั้น F2+</text>
+        <text x="49" y="51" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3A322C">ห้องสายเทา</text>
+        <text x="49" y="67" text-anchor="middle" font-size="9.5" fill="#6F6558">ปั๊มเงินเทา</text>
+
+        <path d="M92 47 L106 47 M102 42 L108 47 L102 52" fill="none" stroke="#C87A19" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+
+        <rect x="110" y="16" width="76" height="62" rx="8" fill="#FFFDF7" stroke="#3A322C" stroke-width="1.4" />
+        <rect x="110" y="16" width="76" height="18" rx="8" fill="#C87A19" />
+        <text x="148" y="28" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFDF7">ชั้น F1</text>
+        <text x="148" y="51" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3A322C">ร้านบังหน้า</text>
+        <text x="148" y="67" text-anchor="middle" font-size="9.5" fill="#6F6558">ฟอกให้เนียน</text>
+
+        <path d="M190 47 L204 47 M200 42 L206 47 L200 52" fill="none" stroke="#2B5B58" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+
+        <rect x="208" y="13" width="62" height="68" rx="10" fill="#2B5B58" />
+        <text x="239" y="34" text-anchor="middle" font-size="10.5" font-weight="700" fill="#E3F2EF">เงิน</text>
+        <text x="239" y="54" text-anchor="middle" font-size="14.5" font-weight="800" fill="#FFFDF7">5 ล้าน</text>
+        <text x="239" y="70" text-anchor="middle" font-size="9.5" fill="#CBE5E0">ภายใน 5 ปี</text>
+      </svg>
+    `;
+  }
+  if (step === 1) {
+    return `
+      <svg class="tutorial-art-svg" viewBox="0 0 280 96" aria-hidden="true">
+        <rect x="0" y="0" width="280" height="96" rx="10" fill="#F6EFE2" />
+        <text x="18" y="24" font-size="11" font-weight="700" fill="#3A322C">เกจ Heat ความเสี่ยง</text>
+        <rect x="18" y="32" width="244" height="16" rx="8" fill="#DDD2BE" />
+        <rect x="18" y="32" width="110" height="16" rx="8" fill="#3C8D62" />
+        <rect x="116" y="32" width="76" height="16" fill="#D98324" />
+        <rect x="188" y="32" width="74" height="16" rx="8" fill="#C44536" />
+        <line x1="140" y1="28" x2="140" y2="54" stroke="#3A322C" stroke-width="1.6" stroke-dasharray="2 2" />
+        <line x1="213" y1="28" x2="213" y2="54" stroke="#3A322C" stroke-width="1.6" stroke-dasharray="2 2" />
+        <rect x="94" y="58" width="80" height="24" rx="6" fill="#FBE6C9" stroke="#C87A19" stroke-width="1.2" />
+        <text x="134" y="74" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7D4908">50% เพจแฉ</text>
+        <rect x="182" y="58" width="82" height="24" rx="6" fill="#F9D9D5" stroke="#B63A2B" stroke-width="1.2" />
+        <text x="223" y="74" text-anchor="middle" font-size="10.5" font-weight="700" fill="#8C261B">80% สายตรวจ</text>
+        <rect x="16" y="58" width="70" height="24" rx="6" fill="#2B5B58" />
+        <text x="51" y="74" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFDF7">B1 ลด Heat</text>
+      </svg>
+    `;
+  }
+  return `
+    <svg class="tutorial-art-svg" viewBox="0 0 280 96" aria-hidden="true">
+      <rect x="0" y="0" width="280" height="96" rx="10" fill="#F6EFE2" />
+      <rect x="12" y="14" width="124" height="68" rx="9" fill="#FFFDF7" stroke="#DDD2BE" stroke-width="1.4" />
+      <circle cx="38" cy="40" r="11" fill="#F3D6B8" stroke="#3A322C" stroke-width="1.3" />
+      <circle cx="34.5" cy="39" r="1.4" fill="#3A322C" />
+      <circle cx="41.5" cy="39" r="1.4" fill="#3A322C" />
+      <path d="M26 63 C28 53, 48 53, 50 63 Z" fill="#2B5B58" />
+      <text x="92" y="39" text-anchor="middle" font-size="12" font-weight="700" fill="#3A322C">พนักงาน</text>
+      <text x="92" y="55" text-anchor="middle" font-size="9.5" fill="#6F6558">ส่งเข้าห้อง =</text>
+      <text x="92" y="69" text-anchor="middle" font-size="9.5" font-weight="700" fill="#2B5B58">ไฟสว่างทำเงิน</text>
+
+      <rect x="144" y="14" width="124" height="68" rx="9" fill="#FFFDF7" stroke="#DDD2BE" stroke-width="1.4" />
+      <rect x="160" y="25" width="92" height="10" rx="5" fill="#E6DAC5" />
+      <rect x="160" y="25" width="74" height="10" rx="5" fill="#3C8D62" />
+      <text x="206" y="52" text-anchor="middle" font-size="12" font-weight="700" fill="#3A322C">ความสดของมุก</text>
+      <text x="206" y="68" text-anchor="middle" font-size="10" fill="#6F6558">สลับมุกก่อนยอดตก</text>
+    </svg>
+  `;
+}
+
 function renderModal(state, uiState, unlocked, badges) {
   const closeHeader = (title) => `
     <div class="modal-header">
@@ -918,6 +1008,70 @@ function renderModal(state, uiState, unlocked, badges) {
       <button type="button" class="btn modal-close-btn" data-action="close-modal">ปิด</button>
     </div>
   `;
+
+  if (uiState.modal === 'tutorial') {
+    const step = Math.max(0, Math.min(TUTORIAL_CARDS.length - 1, Number(uiState.tutorialStep) || 0));
+    const card = TUTORIAL_CARDS[step];
+    const isLast = step === TUTORIAL_CARDS.length - 1;
+    const dots = TUTORIAL_CARDS.map(
+      (_, idx) => `
+        <span
+          class="tutorial-dot ${idx === step ? 'is-active' : ''}"
+          aria-hidden="true"
+        ></span>
+      `
+    ).join('');
+
+    return `
+      <div class="modal-backdrop">
+        <div class="modal-card tutorial-modal-card" role="dialog" aria-modal="true" aria-label="บทสอนเล่นเบื้องต้น">
+          <div class="modal-header tutorial-header">
+            <div class="tutorial-header-left">
+              <h2>วิธีเล่นเบื้องต้น</h2>
+              <span class="tutorial-step-pill num">${step + 1} / ${TUTORIAL_CARDS.length}</span>
+            </div>
+            <button type="button" class="btn modal-close-btn tutorial-skip-btn" data-action="tutorial-close">
+              ข้าม
+            </button>
+          </div>
+          <div class="modal-body tutorial-body">
+            <div class="tutorial-pause-chip">
+              <span>⏸ หยุดเวลาชั่วคราว</span>
+            </div>
+
+            <div class="section-box tutorial-card-box">
+              ${renderTutorialIllustration(step)}
+              <span class="tutorial-card-badge">${escapeHtml(card.badge)}</span>
+              <h3 class="tutorial-card-title">${escapeHtml(card.title)}</h3>
+              <p class="tutorial-card-text">${card.bodyHtml}</p>
+            </div>
+
+            <div class="tutorial-dots-row" aria-label="หน้าบทสอน ${step + 1} จาก ${TUTORIAL_CARDS.length}">
+              ${dots}
+            </div>
+
+            <div class="btn-row tutorial-nav-row">
+              <button
+                type="button"
+                class="btn"
+                data-action="tutorial-prev"
+                ${step === 0 ? 'disabled' : ''}
+              >
+                ย้อนกลับ
+              </button>
+              <button
+                type="button"
+                class="btn btn-primary"
+                data-action="${isLast ? 'tutorial-close' : 'tutorial-next'}"
+              >
+                ${isLast ? 'เริ่มลุย!' : 'ถัดไป'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
 
   // Priority 0: Support & In-App Guide overlays (accessible from Start, Play, and Ending screens)
   if (uiState.modal === 'inapp') {
@@ -988,7 +1142,7 @@ function renderModal(state, uiState, unlocked, badges) {
     const info = {
       A_RETIRED: {
         title: 'Ending A: ตำนานสายเทา (เกษียณสำเร็จ)',
-        desc: 'คุณปั้นเงินขาวครบ 5,000,000 บาทและล้างมือในอ่างทองคำได้ก่อนตำรวจจะสาวถึงตัว!'
+        desc: 'คุณปั้นเงินครบ 5,000,000 บาทและล้างมือในอ่างทองคำได้ก่อนตำรวจจะสาวถึงตัว!'
       },
       C_LEGIT: {
         title: 'Ending C: กลับใจเป็นนักธุรกิจสุจริต',
@@ -996,7 +1150,7 @@ function renderModal(state, uiState, unlocked, badges) {
       },
       B_ARRESTED: {
         title: 'Ending B: กินข้าวแดง (จบเกม)',
-        desc: 'แผนสะดุดก่อนถึงฝั่งฝัน เกจตำรวจทะลุหรือเวลา 5 ปีหมดลงโดยเงินขาวยังไม่ถึง 5,000,000 บาท'
+        desc: 'แผนสะดุดก่อนถึงฝั่งฝัน เกจตำรวจทะลุหรือเวลา 5 ปีหมดลงโดยเงินยังไม่ถึง 5,000,000 บาท'
       }
     }[state.ending];
 
@@ -1010,9 +1164,9 @@ function renderModal(state, uiState, unlocked, badges) {
             <p style="margin:0;">${escapeHtml(info.desc)}</p>
             <div class="section-box num">
               <div class="row-between"><span>สัปดาห์ที่จบ</span><strong>${state.week} / 240</strong></div>
-              <div class="row-between"><span>เงินขาวสุดท้าย</span><strong>${fmtFull(state.cleanCash)} บาท</strong></div>
-              <div class="row-between"><span>เงินขาวจากหน้าร้าน</span><strong>${fmtFull(state.stats.totalCleanFromFront)} บาท</strong></div>
-              <div class="row-between"><span>เงินขาวจากการฟอก</span><strong>${fmtFull(state.stats.totalCleanFromScam)} บาท</strong></div>
+              <div class="row-between"><span>เงินสุดท้าย</span><strong>${fmtFull(state.cleanCash)} บาท</strong></div>
+              <div class="row-between"><span>เงินจากหน้าร้าน</span><strong>${fmtFull(state.stats.totalCleanFromFront)} บาท</strong></div>
+              <div class="row-between"><span>เงินจากการฟอก</span><strong>${fmtFull(state.stats.totalCleanFromScam)} บาท</strong></div>
               <div class="row-between"><span>จับหนอนได้</span><strong>${state.stats.snitchesCaught} คน</strong></div>
             </div>
             <button type="button" class="btn btn-primary btn-block" data-action="back-to-start">
@@ -1179,7 +1333,7 @@ function renderModal(state, uiState, unlocked, badges) {
               nextTier
                 ? `<div class="section-box accent-card accent-amber num">
                     <h3 class="section-title">ย้ายขึ้นตึกใหม่ → ${escapeHtml(nextTier.name)} (Tier ${nextTier.tier})</h3>
-                    <div>ใช้เงินขาว ${fmtFull(nextTier.upgradeCleanCost)} บาท ${tier3LockedByYear ? '· ปลดล็อกปีที่ 3 (สัปดาห์ 97)' : ''}</div>
+                    <div>ใช้เงิน ${fmtFull(nextTier.upgradeCleanCost)} บาท ${tier3LockedByYear ? '· ปลดล็อกปีที่ 3 (สัปดาห์ 97)' : ''}</div>
                     <div class="muted-text">${
                       nextTier.tier === 2
                         ? 'ปลดล็อกชั้น B1 + F3, คลังทรัพยากร, ห้อง R&D และระบบหนอนบ่อนไส้'
@@ -1191,7 +1345,7 @@ function renderModal(state, uiState, unlocked, badges) {
                       data-action="upgrade-building"
                       ${state.cleanCash < nextTier.upgradeCleanCost || tier3LockedByYear ? 'disabled' : ''}
                     >
-                      ย้ายขึ้น Tier ${nextTier.tier} (${fmtFull(nextTier.upgradeCleanCost)} ขาว)
+                      ย้ายขึ้น Tier ${nextTier.tier} (${fmtFull(nextTier.upgradeCleanCost)} บาท)
                     </button>
                   </div>`
                 : '<div class="section-box accent-card accent-teal"><strong>อัปเกรดตึกสูงสุด (Tier 3) แล้ว</strong></div>'
@@ -1279,7 +1433,7 @@ function renderModal(state, uiState, unlocked, badges) {
       const legit = getRoomLegitIncome(state, key);
       zoneControls = `
         <div class="section-box num">
-          <div class="row-between"><span>รายได้สุจริต/สัปดาห์</span><strong>${fmtFull(legit)} ขาว</strong></div>
+          <div class="row-between"><span>รายได้สุจริต/สัปดาห์</span><strong>${fmtFull(legit)} บาท</strong></div>
           <div class="row-between"><span>เพดานฟอกเนียน</span><strong>${fmtFull(cap)} / สัปดาห์</strong></div>
           <div class="row-between"><span>เป้าฟอกปัจจุบัน</span><strong>${fmtFull(room.launderTarget)} / สัปดาห์</strong></div>
           <div class="btn-row">
@@ -1385,8 +1539,8 @@ function renderModal(state, uiState, unlocked, badges) {
             <div class="section-box stat-list">
               <h3 class="section-title">สถิติการบริหาร</h3>
               <div class="stat-row"><span>เงินเทาสะสม</span><strong>${fmtFull(state.stats.totalDirtyEarned)} บาท</strong></div>
-              <div class="stat-row"><span>เงินขาวจากหน้าร้าน</span><strong>${fmtFull(state.stats.totalCleanFromFront)} บาท</strong></div>
-              <div class="stat-row"><span>เงินขาวจากการฟอก</span><strong>${fmtFull(state.stats.totalCleanFromScam)} บาท</strong></div>
+              <div class="stat-row"><span>เงินจากหน้าร้าน</span><strong>${fmtFull(state.stats.totalCleanFromFront)} บาท</strong></div>
+              <div class="stat-row"><span>เงินจากการฟอก</span><strong>${fmtFull(state.stats.totalCleanFromScam)} บาท</strong></div>
               <div class="stat-row"><span>จับหนอนสำเร็จ</span><strong>${state.stats.snitchesCaught} คน</strong></div>
               <div class="stat-row"><span>ย้ายฐานหนี</span><strong>${state.stats.relocations} ครั้ง</strong></div>
             </div>
@@ -1464,8 +1618,11 @@ function renderModal(state, uiState, unlocked, badges) {
 
             <div class="section-box">
               <h3 class="section-title">วิธีเล่นสั้นๆ (4 แกนหลัก)</h3>
+              <button type="button" class="btn btn-amber btn-block" data-action="open-tutorial">
+                วิธีเล่น (บทสอน)
+              </button>
               <ul class="guide-list">
-                <li><strong>เงินเทา → เงินขาว:</strong> ห้องชั้น F2–F4 หาเงินเทา แล้วฟอกผ่านร้านชั้น F1 เป็นเงินขาวให้ครบ 5,000,000 บาทใน 5 ปี (240 สัปดาห์)</li>
+                <li><strong>เงินเทา → เงิน:</strong> ห้องชั้น F2–F4 หาเงินเทา แล้วฟอกผ่านร้านชั้น F1 เป็นเงินให้ครบ 5,000,000 บาทใน 5 ปี (240 สัปดาห์)</li>
                 <li><strong>เกจ Heat:</strong> ฟอกเกินเพดานร้านหรือใช้มุกแรง Heat จะพุ่ง ถ้าแตะ 100% ตำรวจจะบุกทันที (จ้างสายข่าวเตือนล่วงหน้าได้ 2 สัปดาห์)</li>
                 <li><strong>สัปดาห์ที่ 4 (Payday):</strong> วันจ่ายค่าเช่า/เงินเดือน/ดอกเบี้ย และเปิดโหมดเร่งยอด x2 ได้เฉพาะสัปดาห์นี้</li>
                 <li><strong>ย้ายฐาน & ทางรอด:</strong> ถ้าช็อตให้กู้นอกระบบ, ยุบห้องคืนทุน 50% หรือทุบหม้อข้าวย้ายฐานรีเซ็ต Heat เหลือ 15%</li>
@@ -1568,7 +1725,7 @@ export function renderApp(root, state, uiState, timeSnap) {
 
       <div class="hud-wallet-row">
         <div class="wallet-pill wallet-clean num">
-          <span class="wallet-label">เงินขาว / 5M</span>
+          <span class="wallet-label">เงิน / 5M</span>
           <span class="wallet-val">${fmtCompact(state.cleanCash)}</span>
         </div>
         <div class="wallet-pill wallet-dirty num">
