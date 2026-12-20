@@ -1076,3 +1076,288 @@ export const EVENTS_POOL = [
     ]
   }
 ];
+
+/** v1.5 VIP Heists (6 high-stakes targets across Tiers 1-3) */
+export const VIP_HEISTS = [
+  {
+    id: 'vip_car_tent',
+    name: 'เสี่ยเจ้าของเต็นท์รถ',
+    title: 'งานช้าง VIP: เสี่ยเจ้าของเต็นท์รถ!',
+    text: 'เสี่ยเต็นท์รถรายใหญ่เพิ่งขายรถหรูได้หลายคัน กำลังมองหาช่องทางโอนไวแบบไม่ต้องรอคิว',
+    minTier: 1,
+    reqScript: 'sc_parcel',
+    reqLabel: 'ต้องปลดล็อกสคริปต์ "พัสดุดาวอังคาร"',
+    rewardDirty: 45_000,
+    heatGain: 14
+  },
+  {
+    id: 'vip_amulet_madam',
+    name: 'มาดามสายมูชอบเสี่ยงโชค',
+    title: 'งานช้าง VIP: มาดามสายมูชอบเสี่ยงโชค!',
+    text: 'มาดามเจ้าของร้านเครื่องรางออนไลน์กำลังอินกับเรื่องเนื้อคู่ต่างแดน พร้อมเปย์ไม่อั้นถ้าพูดถูกใจ',
+    minTier: 1,
+    reqScript: 'sc_romance',
+    reqLabel: 'ต้องปลดล็อกสคริปต์ "เจ้าชายต่างแดน"',
+    rewardDirty: 65_000,
+    heatGain: 16
+  },
+  {
+    id: 'vip_trade_coach',
+    name: 'โค้ชเทรดทิพย์หน้าใหม่',
+    title: 'งานช้าง VIP: โค้ชเทรดทิพย์หน้าใหม่!',
+    text: 'โค้ชสอนเทรดชื่อดังกำลังหาโปรเจกต์ใหม่เอาไปโชว์ลูกศิษย์ มีเงินสดพร้อมโอนก้อนใหญ่!',
+    minTier: 2,
+    reqScript: 'sc_crypto',
+    reqLabel: 'ต้องปลดล็อกสคริปต์ "คอร์สช้อนทองคำ"',
+    rewardDirty: 95_000,
+    heatGain: 18
+  },
+  {
+    id: 'vip_art_collector',
+    name: 'นักสะสมงานศิลปะกระเป๋าหนัก',
+    title: 'งานช้าง VIP: นักสะสมงานศิลปะกระเป๋าหนัก!',
+    text: 'นักสะสมตัวจริงพร้อมโอนเหมาคอลเลกชันลับราคาแรง ถ้าเรามีหน้าร้านแกลเลอรีหรือโต๊ะคริปโตรับงาน!',
+    minTier: 2,
+    reqRooms: ['art_gallery', 'crypto_desk'],
+    reqLabel: 'ต้องมีห้อง "แกลเลอรีศิลปะทิพย์" หรือ "ห้องคริปโต/หุ้นทิพย์"',
+    rewardDirty: 110_000,
+    heatGain: 18
+  },
+  {
+    id: 'vip_newbie_crypto',
+    name: 'เศรษฐีคริปโตมือใหม่',
+    title: 'งานช้าง VIP: เศรษฐีคริปโตมือใหม่!',
+    text: 'นักลงทุนหน้าใหม่เพิ่งได้กำไรเหรียญมีม อยากลองต่อยอดในวงในระดับพรีเมียม',
+    minTier: 3,
+    reqScripts: ['sc_vip_parcel', 'sc_crypto'],
+    reqLabel: 'ต้องปลดล็อกสคริปต์ "พัสดุทองคำ VIP" หรือ "คอร์สช้อนทองคำ"',
+    rewardDirty: 150_000,
+    heatGain: 20
+  },
+  {
+    id: 'vip_property_tycoon',
+    name: 'เจ้าพ่ออสังหาฯ ต่างจังหวัด',
+    title: 'งานช้าง VIP: เจ้าพ่ออสังหาฯ ต่างจังหวัด!',
+    text: 'เจ้าพ่อที่ดินกำลังเจรจาดีลลับทางโทรศัพท์ ถ้าปลอมเสียงได้เนียนกริบรับก้อนมหึมา!',
+    minTier: 3,
+    reqRoom: 'ai_voice',
+    reqLabel: 'ต้องมีห้อง "ห้องบอต AI / ปลอมเสียง"',
+    rewardDirty: 180_000,
+    heatGain: 22
+  }
+];
+
+/** v1.5 Interactive Room Events (2-choice quick popups when tapping room bubbles) */
+export const ROOM_INTERACTIVE_EVENTS = [
+  {
+    id: 're_hesitant_victim',
+    zones: ['ops'],
+    icon: '📞',
+    bubbleLabel: 'เหยื่อลังเล!',
+    title: 'เหยื่อลังเลจะโอน',
+    text: 'ปลายสายเงียบไปอึดใจเหมือนเริ่มเอะใจ ถ้าจังหวะดีปิดยอดได้ก้อนโตทันที!',
+    choices: [
+      {
+        label: 'กดดันปิดยอดทันที (+6,000 เทา, ความเสี่ยง +3%)',
+        dirtyCash: 6_000,
+        heat: 3
+      },
+      {
+        label: 'พูดหว่านล้อมใจเย็น (+3,000 เทา, ความเสี่ยง +0%)',
+        dirtyCash: 3_000,
+        heat: 0
+      }
+    ]
+  },
+  {
+    id: 're_sleeping_staff',
+    zones: ['ops', 'support'],
+    icon: '❗',
+    bubbleLabel: 'ลูกน้องงีบ!',
+    title: 'ลูกน้องแอบงีบคาโต๊ะ',
+    text: 'แอบเปิดประตูเข้ามาเจอพนักงานฟุบหลับข้างแก้วกาแฟเย็นชืด สายเข้าไม่รับ!',
+    choices: [
+      {
+        label: 'ปลุกมาปั่นยอดต่อ (+4,000 เทา, ขวัญ -4)',
+        dirtyCash: 4_000,
+        morale: -4
+      },
+      {
+        label: 'ปล่อยพัก 15 นาที (ขวัญ +6, ภักดี +4)',
+        dirtyCash: 0,
+        morale: 6,
+        loyaltyAll: 4
+      }
+    ]
+  },
+  {
+    id: 're_patrol_slow',
+    zones: ['front'],
+    icon: '🚓',
+    bubbleLabel: 'สายตรวจผ่าน!',
+    title: 'สายตรวจชะลอรถหน้าร้าน',
+    text: 'รถสายตรวจชะลอไฟเลี้ยวตรงหน้าตึกพอดี ต้องรีบทำตัวให้เนียนที่สุด!',
+    choices: [
+      {
+        label: 'แจกเครื่องดื่มฟรี (-2,000 เทา, ความเสี่ยง -6%)',
+        dirtyCash: -2_000,
+        heat: -6
+      },
+      {
+        label: 'สั่งปิดไฟเงียบทั้งตึก (ความเสี่ยง -3%, ขวัญ -3)',
+        dirtyCash: 0,
+        heat: -3,
+        morale: -3
+      }
+    ]
+  },
+  {
+    id: 're_bulk_order',
+    zones: ['front'],
+    icon: '❗',
+    bubbleLabel: 'บิลใหญ่มา!',
+    title: 'ลูกค้าหน้าร้านขอเหมาบิลใหญ่',
+    text: 'ลูกค้าขาจรอยากเหมาออร์เดอร์ล็อตใหญ่หน้าร้าน เป็นโอกาสดีที่จะเนียนยัดยอดฟอกเพิ่ม!',
+    choices: [
+      {
+        label: 'รับออเดอร์ปกติ (+4,500 บาท, ความเสี่ยง -2%)',
+        cleanCash: 4_500,
+        heat: -2
+      },
+      {
+        label: 'เนียนยัดยอดฟอกเพิ่ม (ฟอก +12,000 บาท จากเงินเทา, ความเสี่ยง +3%)',
+        launderAmount: 12_000,
+        heat: 3
+      }
+    ]
+  },
+  {
+    id: 're_server_overheat',
+    zones: ['support'],
+    icon: '❗',
+    bubbleLabel: 'เครื่องร้อนจัด!',
+    title: 'เครื่องเซิร์ฟเวอร์/ซิมร้อนจัด',
+    text: 'พัดลมชั้นใต้ดินหอนสนั่น กล่องซิมเริ่มอุ่นจนแทบปิ้งขนมปังได้!',
+    choices: [
+      {
+        label: 'อัดพัดลมเร่งผลิต (+15 ซิมผี, +15 รายชื่อ, ความเสี่ยง +2%)',
+        sims: 15,
+        leads: 15,
+        heat: 2
+      },
+      {
+        label: 'พักเครื่องเช็กสาย (ความเสี่ยง -2%, ขวัญ +3)',
+        dirtyCash: 0,
+        heat: -2,
+        morale: 3
+      }
+    ]
+  },
+  {
+    id: 're_rival_spy',
+    zones: ['front', 'ops', 'support'],
+    icon: '❗',
+    bubbleLabel: 'คนแปลกหน้า!',
+    title: 'สายลับคู่แข่งแอบด้อมๆ มองๆ',
+    text: 'ชายใส่แว่นดำยืนจ้องป้ายตึกเราไม่วางตา น่าจะเป็นสายสืบจากคู่แข่งแถวนี้!',
+    choices: [
+      {
+        label: 'จ่ายค่าปิดปาก (-3,000 เทา, ความเสี่ยง -5%)',
+        dirtyCash: -3_000,
+        heat: -5
+      },
+      {
+        label: 'ปล่อยผ่านไม่สนใจ (ความเสี่ยง +4%)',
+        dirtyCash: 0,
+        heat: 4
+      }
+    ]
+  }
+];
+
+/** v1.5 Interactive Room Bubbles (kept for engine compatibility) */
+export const ROOM_BUBBLES = {
+  transfer: {
+    id: 'transfer',
+    icon: '📞',
+    label: 'เหยื่อจะโอน!',
+    baseDirty: 3_500
+  },
+  slacker: {
+    id: 'slacker',
+    icon: '💤',
+    label: 'ลูกน้องอู้!',
+    morale: 4,
+    loyalty: 3
+  },
+  patrol: {
+    id: 'patrol',
+    icon: '🚓',
+    label: 'สายตรวจผ่าน!',
+    heatDelta: -4
+  }
+};
+
+/** v1.5 Boss Missions (10 sequential short-term goals) */
+export const BOSS_MISSIONS = [
+  {
+    id: 'm_hire_2',
+    title: 'จ้างพนักงานคนที่ 2',
+    rewardLabel: '+8,000 เทา',
+    reward: { dirtyCash: 8_000 }
+  },
+  {
+    id: 'm_upgrade_lv2',
+    title: 'อัปเกรดห้องใดก็ได้เป็น Lv.2',
+    rewardLabel: '+15,000 เทา',
+    reward: { dirtyCash: 15_000 }
+  },
+  {
+    id: 'm_unlock_script_2',
+    title: 'ปลดล็อกสคริปต์ที่ 2',
+    rewardLabel: '+12,000 เทา',
+    reward: { dirtyCash: 12_000 }
+  },
+  {
+    id: 'm_any_combo',
+    title: 'เปิดคอมโบจัดวางห้อง 1 คอมโบ',
+    rewardLabel: 'ความเสี่ยง -15%',
+    reward: { heat: -15 }
+  },
+  {
+    id: 'm_tier_2',
+    title: 'อัปเกรดตึกเป็นระดับ 2',
+    rewardLabel: '+25,000 บาท',
+    reward: { cleanCash: 25_000 }
+  },
+  {
+    id: 'm_b1_2_rooms',
+    title: 'สร้างห้องชั้นใต้ดิน B1 อย่างน้อย 2 ห้อง',
+    rewardLabel: '+40 ซิมผี · +40 รายชื่อ',
+    reward: { sims: 40, leads: 40 }
+  },
+  {
+    id: 'm_vip_1',
+    title: 'ปิดงานช้าง VIP สำเร็จ 1 ครั้ง',
+    rewardLabel: '+30,000 เทา',
+    reward: { dirtyCash: 30_000 }
+  },
+  {
+    id: 'm_rd_script',
+    title: 'วิจัยสคริปต์ระดับสูงสำเร็จ 1 มุก',
+    rewardLabel: 'ความเสี่ยง -20%',
+    reward: { heat: -20 }
+  },
+  {
+    id: 'm_tier_3',
+    title: 'อัปเกรดตึกเป็นระดับ 3',
+    rewardLabel: '+60,000 บาท',
+    reward: { cleanCash: 60_000 }
+  },
+  {
+    id: 'm_clean_2_5m',
+    title: 'สะสมเงินครบ 2,500,000 บาท',
+    rewardLabel: '+150,000 บาท',
+    reward: { cleanCash: 150_000 }
+  }
+];

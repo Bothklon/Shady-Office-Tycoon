@@ -12,7 +12,9 @@ import {
   STAFF_TRAITS,
   RESOURCE_PACKS,
   CONNECTIONS,
-  RIVAL_ACTIONS
+  RIVAL_ACTIONS,
+  ROOM_BUBBLES,
+  ROOM_INTERACTIVE_EVENTS
 } from './data.js';
 import {
   getCalendar,
@@ -27,6 +29,8 @@ import {
   getEventChoiceAvailability,
   getDirtySpendHeat,
   canAffordCost,
+  canExecuteVipHeist,
+  getCurrentMissionStatus,
   isPaydayWeek
 } from './engine.js';
 import {
@@ -260,6 +264,16 @@ function renderBuildingStage(state, uiState) {
                 ? 'ทำงานอยู่'
                 : 'ว่างคน'
               : `Lv.${room.level}`;
+          const bubble =
+            uiState.activeBubble && uiState.activeBubble.roomKey === key
+              ? uiState.activeBubble
+              : null;
+          const bubbleDef = bubble
+            ? ROOM_INTERACTIVE_EVENTS.find((ev) => ev.id === bubble.eventId) ||
+              ROOM_BUBBLES[bubble.type]
+            : null;
+          const bubbleLabel = bubbleDef ? bubbleDef.bubbleLabel || bubbleDef.label : '';
+          const bubbleCls = bubbleDef ? bubbleDef.id : '';
           return `
             <button
               type="button"
@@ -270,6 +284,22 @@ function renderBuildingStage(state, uiState) {
               <div class="room-art-wrap">${renderRoomSceneSvg(room)}</div>
               <span class="room-name">${escapeHtml(def.name)}</span>
               <span class="room-meta num">${meta}</span>
+              ${
+                bubbleDef
+                  ? `<span
+                      class="room-bubble bubble-${bubbleCls}"
+                      role="button"
+                      tabindex="0"
+                      data-action="open-room-event"
+                      data-event-id="${bubbleDef.id}"
+                      data-room-key="${key}"
+                      aria-label="${escapeHtml(bubbleLabel)}"
+                    >
+                      <span class="room-bubble-ico">${bubbleDef.icon}</span>
+                      <span class="room-bubble-txt">${escapeHtml(bubbleLabel)}</span>
+                    </span>`
+                  : ''
+              }
             </button>
           `;
         }
@@ -1345,14 +1375,58 @@ function renderModal(state, uiState, unlocked, badges) {
       `;
     }
 
+    if (ev.type === 'vip_heist') {
+      const check = canExecuteVipHeist(state, ev);
+      return `
+        <div class="modal-backdrop">
+          <div class="modal-card vip-modal-card">
+            <div class="modal-header vip-modal-header">
+              <h2>${escapeHtml(ev.title || 'งานช้าง VIP!')}</h2>
+            </div>
+            <div class="modal-body">
+              <div class="vip-badge-row">
+                <span class="vip-chip vip-chip-gold">งานช้าง VIP</span>
+                <span class="vip-chip">ระดับ ${ev.minTier || 1}+</span>
+              </div>
+              <p style="margin:0;">${escapeHtml(ev.text)}</p>
+              <div class="section-box num">
+                <div class="row-between"><span>ผลตอบแทนก้อนโต</span><strong class="vip-reward-val">+${fmtFull(ev.rewardDirty)} เทา</strong></div>
+                <div class="row-between"><span>ความเสี่ยงที่เพิ่มขึ้น</span><strong class="vip-heat-val">+${ev.heatGain}% ความเสี่ยง</strong></div>
+                <div class="row-between"><span>เงื่อนไขปฏิบัติการ</span><strong>${check.ok ? 'พร้อมลุย' : 'ยังไม่ครบ'}</strong></div>
+                <div class="muted-text" style="margin-top:4px;">${escapeHtml(ev.reqLabel || '')}</div>
+              </div>
+              <button
+                type="button"
+                class="btn btn-amber btn-block"
+                data-action="resolve-vip"
+                data-accept="1"
+                ${!check.ok ? 'disabled' : ''}
+              >
+                ${check.ok ? `ลุยงานช้าง! (+${fmtFull(ev.rewardDirty)} เทา · ความเสี่ยง +${ev.heatGain}%)` : `ยังไม่พร้อม (${escapeHtml(check.missingText)})`}
+              </button>
+              <button type="button" class="btn btn-block" data-action="resolve-vip" data-accept="0">
+                ปล่อยผ่าน (ไม่เสียอะไร)
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     const availability = getEventChoiceAvailability(state, ev);
+    const isRoomEvent = ev.type === 'room_interactive';
     return `
       <div class="modal-backdrop">
-        <div class="modal-card">
-          <div class="modal-header">
-            <h2>${escapeHtml(ev.title)}</h2>
+        <div class="modal-card ${isRoomEvent ? 'room-event-card' : ''}">
+          <div class="modal-header ${isRoomEvent ? 'room-event-header' : ''}">
+            <h2>${isRoomEvent ? `${escapeHtml(ev.icon || '❗')} ` : ''}${escapeHtml(ev.title)}</h2>
           </div>
           <div class="modal-body">
+            ${
+              isRoomEvent && ev.roomName
+                ? `<div class="vip-badge-row"><span class="room-ev-chip">เหตุการณ์เฉพาะห้อง · ${escapeHtml(ev.roomName)}</span></div>`
+                : ''
+            }
             <p style="margin:0;">${escapeHtml(ev.text)}</p>
             <div class="section-box num">
               <div class="row-between"><span>เงินเทาที่มี</span><strong>${fmtFull(state.dirtyCash)} เทา</strong></div>
@@ -1437,6 +1511,60 @@ function renderModal(state, uiState, unlocked, badges) {
 
   // Priority 5: Standard User Modals
   if (!uiState.modal) return '';
+
+  if (uiState.modal === 'news') {
+    const news = state.activeNews;
+    const effectDesc = (() => {
+      if (!news) return '';
+      const pct = Math.round((Number(news.value) - 1) * 100);
+      const sign = pct >= 0 ? `+${pct}%` : `${pct}%`;
+      if (news.effectType === 'income_mult') return `รายได้ห้องสายเทา ${sign}`;
+      if (news.effectType === 'heat_mult') return `ความเสี่ยงจากห้องสายเทา ${sign}`;
+      if (news.effectType === 'front_mult') return `รายได้หน้าร้าน F1 ${sign}`;
+      return 'มีผลกระทบชั่วคราว';
+    })();
+
+    return `
+      <div class="modal-backdrop">
+        <div class="modal-card news-modal-card" role="dialog" aria-modal="true" aria-label="รายละเอียดข่าว">
+          ${closeHeader('รายละเอียดข่าวประจำสัปดาห์')}
+          <div class="modal-body">
+            ${
+              state.raidAlertWeeks > 0
+                ? `<div class="status-msg is-error">
+                    <strong>สายข่าวโรงพักเตือนด่วน!</strong> ตำรวจจะบุกในอีก ${state.raidAlertWeeks} สัปดาห์ รีบลดความเสี่ยงหรือย้ายฐานทันที
+                  </div>`
+                : ''
+            }
+            ${
+              news
+                ? `<div class="section-box news-detail-box">
+                    <div class="row-between">
+                      <span class="news-tag">ข่าวด่วน</span>
+                      <span class="tag-pill is-warn num">เหลืออีก ${news.weeksLeft} สัปดาห์</span>
+                    </div>
+                    <p class="news-detail-text">${escapeHtml(news.text)}</p>
+                    <div class="news-effect-row">
+                      <span>ผลกระทบปัจจุบัน</span>
+                      <strong>${escapeHtml(effectDesc)}</strong>
+                    </div>
+                  </div>`
+                : `<div class="section-box news-detail-box">
+                    <div class="row-between">
+                      <span class="news-tag">ข่าวตลาด</span>
+                      <span class="tag-pill is-ok">ปกติ</span>
+                    </div>
+                    <p class="news-detail-text">ตลาดเงียบสงบ ไม่มีผลกระทบพิเศษในสัปดาห์นี้</p>
+                  </div>`
+            }
+            <button type="button" class="btn btn-primary btn-block" data-action="close-modal">
+              รับทราบและเล่นต่อ
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
 
   if (uiState.modal === 'build') {
     const wallet = getSelectedWallet(uiState);
@@ -1869,10 +1997,13 @@ export function renderApp(root, state, uiState, timeSnap) {
         </div>
       </div>
 
-      <div class="news-ticker" role="status">
+      <button type="button" class="news-ticker" data-action="open-news" aria-label="แตะเพื่อดูรายละเอียดข่าว">
         <span class="news-tag">ข่าว</span>
         <span class="news-text">${escapeHtml(newsText)}</span>
-      </div>
+        <span class="news-chevron" aria-hidden="true">›</span>
+      </button>
+
+      ${renderMissionBar(state)}
     </header>
 
     ${renderBuildingStage(state, uiState)}
@@ -1900,4 +2031,97 @@ export function renderApp(root, state, uiState, timeSnap) {
 
     ${renderModal(state, uiState, unlocked, badges)}
   `;
+}
+
+function renderMissionBar(state) {
+  const status = getCurrentMissionStatus(state);
+  if (status.allDone || !status.mission) return '';
+  const m = status.mission;
+  return `
+    <div class="mission-bar ${status.completed ? 'is-ready' : ''}" role="region" aria-label="ภารกิจบอส">
+      <span class="mission-step num">ภารกิจ ${status.index + 1}/${status.total}</span>
+      <span class="mission-title">${escapeHtml(m.title)}</span>
+      ${
+        status.completed
+          ? `<button type="button" class="mission-claim-btn" data-action="claim-mission">รับรางวัล</button>`
+          : `<span class="mission-reward num">${escapeHtml(m.rewardLabel)}</span>`
+      }
+    </div>
+  `;
+}
+
+/** v1.5 Spawn a single auto-cleaning floating number badge above a room slot */
+export function spawnRoomFloat(rootEl, roomKey, label, kind = 'ops', subLabel = '') {
+  if (!rootEl || !roomKey || !label) return;
+  const slotEl = rootEl.querySelector(`.room-slot[data-room-key="${roomKey}"]`);
+  if (!slotEl) return;
+
+  const badge = document.createElement('span');
+  badge.className = `float-num float-${kind}`;
+  badge.setAttribute('aria-hidden', 'true');
+
+  const mainLine = document.createElement('span');
+  mainLine.className = 'float-num-main';
+  mainLine.textContent = label;
+  badge.appendChild(mainLine);
+
+  if (subLabel) {
+    const subLine = document.createElement('span');
+    subLine.className = 'float-num-sub';
+    subLine.textContent = subLabel;
+    badge.appendChild(subLine);
+  }
+
+  slotEl.appendChild(badge);
+  let removed = false;
+  const cleanup = () => {
+    if (removed) return;
+    removed = true;
+    badge.remove();
+  };
+  badge.addEventListener('animationend', cleanup, { once: true });
+  window.setTimeout(cleanup, 1600);
+}
+
+/** v1.5 Spawn weekly floating numbers for all rooms returned by tickWeek() */
+export function spawnFloatingNumbers(rootEl, roomOutputs) {
+  if (!rootEl || !roomOutputs || typeof roomOutputs !== 'object') return;
+  let staggerIdx = 0;
+  for (const [roomKey, out] of Object.entries(roomOutputs)) {
+    if (!out || !out.label) continue;
+    const delay = staggerIdx * 65;
+    staggerIdx += 1;
+    if (delay === 0) {
+      spawnRoomFloat(rootEl, roomKey, out.label, out.kind || 'ops', out.subLabel || '');
+    } else {
+      window.setTimeout(() => {
+        spawnRoomFloat(rootEl, roomKey, out.label, out.kind || 'ops', out.subLabel || '');
+      }, delay);
+    }
+  }
+}
+
+/** v1.5 Sync interactive room bubble DOM without wiping active floating numbers */
+export function syncBubbleDom(rootEl, activeBubble) {
+  if (!rootEl) return;
+  rootEl.querySelectorAll('.room-bubble').forEach((el) => el.remove());
+  if (!activeBubble || !activeBubble.roomKey) return;
+  const def =
+    ROOM_INTERACTIVE_EVENTS.find((ev) => ev.id === activeBubble.eventId) ||
+    ROOM_BUBBLES[activeBubble.type];
+  if (!def) return;
+  const label = def.bubbleLabel || def.label || 'เหตุการณ์!';
+  const slotEl = rootEl.querySelector(`.room-slot[data-room-key="${activeBubble.roomKey}"]`);
+  if (!slotEl) return;
+
+  const btn = document.createElement('span');
+  btn.className = `room-bubble bubble-${def.id}`;
+  btn.setAttribute('role', 'button');
+  btn.setAttribute('tabindex', '0');
+  btn.dataset.action = 'open-room-event';
+  btn.dataset.eventId = def.id;
+  btn.dataset.roomKey = activeBubble.roomKey;
+  btn.setAttribute('aria-label', label);
+  btn.innerHTML = `<span class="room-bubble-ico">${def.icon}</span><span class="room-bubble-txt">${escapeHtml(label)}</span>`;
+  slotEl.appendChild(btn);
 }

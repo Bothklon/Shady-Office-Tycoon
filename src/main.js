@@ -28,11 +28,16 @@ import {
   repayDebt,
   resolveRaid,
   resolveEvent,
+  resolveVipHeist,
+  pickInteractiveRoomEvent,
+  tapRoomBubble,
+  claimMissionReward,
   retireNow,
   isTier2Unlocked,
   isTier3Unlocked,
   tickWeek
 } from './engine.js';
+import { ROOM_INTERACTIVE_EVENTS } from './data.js';
 import { createTimeController } from './time.js';
 import { createAudioController } from './audio.js';
 import { redeemPromoCode, detectInAppBrowser } from './codes.js';
@@ -43,7 +48,12 @@ import {
   exportSaveCode,
   importSaveCode
 } from './save.js';
-import { renderApp } from './ui.js';
+import {
+  renderApp,
+  spawnFloatingNumbers,
+  spawnRoomFloat,
+  syncBubbleDom
+} from './ui.js';
 
 const root = document.getElementById('app');
 const timeCtrl = createTimeController(1);
@@ -89,11 +99,20 @@ const uiState = {
   placementRoomType: null,
   monthlyReport: null,
   unlockNotice: null,
+  activeBubble: null,
   zoomOut: false,
   exportCode: '',
   statusMsg: '',
   statusError: false
 };
+
+const BUBBLE_LIFETIME_MS = 8000;
+let bubbleSpawnCooldownMs = 11000;
+
+function resetBubbleTimer() {
+  uiState.activeBubble = null;
+  bubbleSpawnCooldownMs = 10000 + Math.random() * 4000;
+}
 
 function makeUnlockNotice(tier) {
   if (tier === 2) {
@@ -219,6 +238,7 @@ root.addEventListener('click', (e) => {
     uiState.modal = null;
     uiState.monthlyReport = null;
     uiState.placementRoomType = null;
+    resetBubbleTimer();
     timeCtrl.resetProgress();
     timeCtrl.setSpeed(1);
     if (!hasSeenTutorial()) {
@@ -691,11 +711,102 @@ root.addEventListener('click', (e) => {
     return;
   }
 
+  if (action === 'resolve-vip') {
+    const accept = btn.dataset.accept === '1';
+    const res = resolveVipHeist(gameState, accept);
+    if (res.ok) {
+      if (res.outcome === 'completed') {
+        audioCtrl.playSfx('cash');
+      }
+      commitState(res.state);
+    }
+    return;
+  }
+
+  if (action === 'open-news') {
+    audioCtrl.playSfx('click');
+    uiState.modal = 'news';
+    uiState.statusMsg = '';
+    uiState.statusError = false;
+    render();
+    return;
+  }
+
+  if (action === 'open-room-event') {
+    const roomKey = btn.dataset.roomKey || null;
+    const eventId = btn.dataset.eventId || null;
+    resetBubbleTimer();
+    let ev = null;
+    if (eventId && roomKey && gameState.rooms?.[roomKey]) {
+      const found = ROOM_INTERACTIVE_EVENTS.find((x) => x.id === eventId);
+      if (found) {
+        ev = {
+          ...JSON.parse(JSON.stringify(found)),
+          type: 'room_interactive',
+          roomKey,
+          roomName: gameState.rooms[roomKey].type
+        };
+      }
+    }
+    if (!ev && roomKey) {
+      ev = pickInteractiveRoomEvent(gameState, roomKey);
+    }
+    if (ev) {
+      const picked = pickInteractiveRoomEvent(gameState, roomKey);
+      if (eventId) {
+        const exact = ROOM_INTERACTIVE_EVENTS.find((x) => x.id === eventId);
+        if (exact && picked) {
+          ev = {
+            ...JSON.parse(JSON.stringify(exact)),
+            type: 'room_interactive',
+            roomKey,
+            roomName: picked.roomName
+          };
+        }
+      } else {
+        ev = picked;
+      }
+      audioCtrl.playSfx('warn');
+      gameState = { ...gameState, pendingEvent: ev };
+      commitState(gameState);
+    } else {
+      syncBubbleDom(root, null);
+    }
+    return;
+  }
+
+  if (action === 'tap-room-bubble') {
+    const bubbleType = btn.dataset.bubbleType;
+    const roomKey = btn.dataset.roomKey || null;
+    const res = tapRoomBubble(gameState, bubbleType, roomKey);
+    resetBubbleTimer();
+    if (res.ok) {
+      audioCtrl.playSfx(bubbleType === 'transfer' ? 'cash' : 'unlock');
+      commitState(res.state);
+      if (res.roomKey && res.floatText) {
+        spawnRoomFloat(root, res.roomKey, res.floatText, res.floatKind || 'ops');
+      }
+    } else {
+      syncBubbleDom(root, null);
+    }
+    return;
+  }
+
+  if (action === 'claim-mission') {
+    const res = claimMissionReward(gameState);
+    if (res.ok) {
+      audioCtrl.playSfx('unlock');
+      commitState(res.state);
+    }
+    return;
+  }
+
   if (action === 'reset-game') {
     clearLocalSave();
     uiState.hasSavedGame = false;
     uiState.modal = null;
     uiState.monthlyReport = null;
+    resetBubbleTimer();
     uiState.screen = 'start';
     render();
   }
@@ -717,6 +828,8 @@ function loop(now) {
     gameState = next;
     if (report.raidTriggered) {
       audioCtrl.playSfx('raid');
+    } else if (report.vipTriggered) {
+      audioCtrl.playSfx('unlock');
     } else if (gameState.raidAlertWeeks > 0 && prevAlert === 0) {
       audioCtrl.playSfx('warn');
     } else if (report.laundered > 0 || report.dirtyEarned > 0) {
@@ -734,13 +847,50 @@ function loop(now) {
         uiState.monthlyReport = { ...report.monthlySummary, week: report.week };
       }
     }
+    if (uiState.activeBubble && !gameState.rooms[uiState.activeBubble.roomKey]) {
+      resetBubbleTimer();
+    }
     writeLocalSave(gameState);
     uiState.hasSavedGame = true;
     render();
+    if (!gameState.ending && report.roomOutputs) {
+      spawnFloatingNumbers(root, report.roomOutputs);
+    }
   } else if (uiState.screen === 'play') {
     const fill = document.getElementById('speed-progress-fill');
     if (fill) {
       fill.style.width = `${Math.round(timeCtrl.getProgress() * 100)}%`;
+    }
+    if (timeCtrl.isRunning() && !gameState.ending) {
+      const safeDt = Math.max(0, Math.min(250, Number(dt) || 0));
+      if (uiState.activeBubble) {
+        uiState.activeBubble.remainingMs -= safeDt;
+        if (uiState.activeBubble.remainingMs <= 0) {
+          resetBubbleTimer();
+          syncBubbleDom(root, null);
+        }
+      } else {
+        bubbleSpawnCooldownMs -= safeDt;
+        if (bubbleSpawnCooldownMs <= 0) {
+          const roomKeys = Object.keys(gameState.rooms || {});
+          if (roomKeys.length > 0) {
+            const roomKey = roomKeys[Math.floor(Math.random() * roomKeys.length)];
+            const pickedEv = pickInteractiveRoomEvent(gameState, roomKey);
+            if (pickedEv) {
+              uiState.activeBubble = {
+                roomKey,
+                eventId: pickedEv.id,
+                remainingMs: BUBBLE_LIFETIME_MS
+              };
+              syncBubbleDom(root, uiState.activeBubble);
+            } else {
+              bubbleSpawnCooldownMs = 10000;
+            }
+          } else {
+            bubbleSpawnCooldownMs = 10000;
+          }
+        }
+      }
     }
   }
 

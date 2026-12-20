@@ -17,7 +17,11 @@ import {
   INITIAL_RIVALS,
   RIVAL_ACTIONS,
   NEWS_POOL,
-  EVENTS_POOL
+  EVENTS_POOL,
+  VIP_HEISTS,
+  ROOM_BUBBLES,
+  ROOM_INTERACTIVE_EVENTS,
+  BOSS_MISSIONS
 } from './data.js';
 
 export const INITIAL_STATE = {
@@ -85,6 +89,9 @@ export const INITIAL_STATE = {
   activeNews: null,
   pendingEvent: null,
   recentEvents: [],
+  nextVipWeek: 7,
+  recentVips: [],
+  missionIndex: 0,
   raidAlertWeeks: 0,
 
   // Stats & Codex
@@ -93,7 +100,9 @@ export const INITIAL_STATE = {
     totalCleanFromFront: 0,
     totalCleanFromScam: 0,
     snitchesCaught: 0,
-    relocations: 0
+    relocations: 0,
+    vipHeistsCompleted: 0,
+    bubblesTapped: 0
   },
   codex: {
     scriptsCrafted: [],
@@ -255,6 +264,21 @@ export function migrateState(raw) {
   state.recentEvents = Array.isArray(raw.recentEvents)
     ? raw.recentEvents.filter((id) => typeof id === 'string' && id.length > 0).slice(-RECENT_EVENTS_LIMIT)
     : [];
+  state.nextVipWeek = Math.max(
+    1,
+    Math.round(safeNum(raw.nextVipWeek, Math.max(7, state.week + 6)))
+  );
+  const rawRecentVips = Array.isArray(raw.recentVips)
+    ? raw.recentVips
+    : Array.isArray(raw.recentVipHeists)
+      ? raw.recentVipHeists
+      : [];
+  state.recentVips = rawRecentVips
+    .filter((id) => typeof id === 'string' && id.length > 0)
+    .slice(-RECENT_VIPS_LIMIT);
+  state.missionIndex = Math.round(
+    clamp(safeNum(raw.missionIndex, 0), 0, BOSS_MISSIONS.length)
+  );
   state.raidAlertWeeks = Math.max(0, Math.round(safeNum(raw.raidAlertWeeks, 0)));
 
   state.stats = {
@@ -262,7 +286,9 @@ export function migrateState(raw) {
     totalCleanFromFront: Math.max(0, Math.round(safeNum(raw.stats?.totalCleanFromFront, 0))),
     totalCleanFromScam: Math.max(0, Math.round(safeNum(raw.stats?.totalCleanFromScam, 0))),
     snitchesCaught: Math.max(0, Math.round(safeNum(raw.stats?.snitchesCaught, 0))),
-    relocations: Math.max(0, Math.round(safeNum(raw.stats?.relocations, 0)))
+    relocations: Math.max(0, Math.round(safeNum(raw.stats?.relocations, 0))),
+    vipHeistsCompleted: Math.max(0, Math.round(safeNum(raw.stats?.vipHeistsCompleted, 0))),
+    bubblesTapped: Math.max(0, Math.round(safeNum(raw.stats?.bubblesTapped, 0)))
   };
 
   state.codex = {
@@ -1006,6 +1032,219 @@ export function resolveRaid(state, choice, wallet = 'dirty') {
 }
 
 const RECENT_EVENTS_LIMIT = 10;
+const RECENT_VIPS_LIMIT = 4;
+
+/** v1.5 Check if player meets requirements to execute a VIP Heist */
+export function canExecuteVipHeist(state, vip) {
+  if (!vip) return { ok: false, missingText: 'ไม่พบข้อมูลงานช้าง' };
+  if (vip.reqScript && !state.scripts?.[vip.reqScript]?.unlocked) {
+    return { ok: false, missingText: vip.reqLabel || 'ยังไม่ปลดล็อกสคริปต์ที่กำหนด' };
+  }
+  if (Array.isArray(vip.reqScripts) && vip.reqScripts.length > 0) {
+    const hasAnyScript = vip.reqScripts.some((sid) => state.scripts?.[sid]?.unlocked);
+    if (!hasAnyScript) {
+      return { ok: false, missingText: vip.reqLabel || 'ยังไม่ปลดล็อกสคริปต์ที่กำหนด' };
+    }
+  }
+  if (vip.reqRoom && !Object.values(state.rooms || {}).some((r) => r.type === vip.reqRoom)) {
+    return { ok: false, missingText: vip.reqLabel || 'ยังไม่มีห้องที่กำหนด' };
+  }
+  if (Array.isArray(vip.reqRooms) && vip.reqRooms.length > 0) {
+    const hasAnyRoom = Object.values(state.rooms || {}).some((r) => vip.reqRooms.includes(r.type));
+    if (!hasAnyRoom) {
+      return { ok: false, missingText: vip.reqLabel || 'ยังไม่มีห้องที่กำหนด' };
+    }
+  }
+  return { ok: true, missingText: '' };
+}
+
+/** v1.5 Pick a 2-choice Interactive Room Event matching the given room's zone */
+export function pickInteractiveRoomEvent(state, roomKey, rng = Math.random) {
+  const room = state.rooms?.[roomKey];
+  if (!room) return null;
+  const def = ROOMS[room.type];
+  if (!def) return null;
+  const eligible = ROOM_INTERACTIVE_EVENTS.filter((ev) => ev.zones.includes(def.zone));
+  const pool = eligible.length > 0 ? eligible : ROOM_INTERACTIVE_EVENTS;
+  const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(rng() * pool.length)));
+  return {
+    ...clone(pool[idx]),
+    type: 'room_interactive',
+    roomKey,
+    roomName: def.name
+  };
+}
+
+/** v1.5 Pick a Tier-appropriate VIP Heist avoiding recentVips */
+export function pickVipHeist(state, rng = Math.random) {
+  const eligible = VIP_HEISTS.filter((v) => v.minTier <= state.buildingTier);
+  const pool = eligible.length > 0 ? eligible : VIP_HEISTS;
+  const recent = Array.isArray(state.recentVips) ? state.recentVips.slice(-RECENT_VIPS_LIMIT) : [];
+  const nonRecent = pool.filter((v) => !recent.includes(v.id));
+  const candidates = nonRecent.length > 0 ? nonRecent : pool;
+  if (candidates.length === 0) return null;
+  const idx = Math.min(candidates.length - 1, Math.max(0, Math.floor(rng() * candidates.length)));
+  return candidates[idx];
+}
+
+/** v1.5 Resolve a pending VIP Heist (accept = true to execute, false to skip safely) */
+export function resolveVipHeist(state, accept) {
+  const ev = state.pendingEvent;
+  if (!ev || ev.type !== 'vip_heist') {
+    return { ok: false, error: 'NO_PENDING_VIP', state };
+  }
+  const next = clone(state);
+  if (!accept) {
+    next.pendingEvent = null;
+    return { ok: true, outcome: 'skipped', state: next };
+  }
+
+  const check = canExecuteVipHeist(state, ev);
+  if (!check.ok) {
+    return { ok: false, error: 'VIP_REQUIREMENT_NOT_MET', missingText: check.missingText, state };
+  }
+
+  const rewardDirty = Math.max(0, Math.round(safeNum(ev.rewardDirty, 0)));
+  const heatGain = Math.max(0, safeNum(ev.heatGain, 0));
+  next.dirtyCash += rewardDirty;
+  next.stats.totalDirtyEarned += rewardDirty;
+  next.heat = clamp(Number((next.heat + heatGain).toFixed(2)), 0, 100);
+  next.stats.vipHeistsCompleted = safeNum(next.stats.vipHeistsCompleted, 0) + 1;
+  next.pendingEvent = null;
+  return { ok: true, outcome: 'completed', rewardDirty, heatGain, state: next };
+}
+
+/** v1.5 Tap an interactive room bubble (zero penalty if missed, instant bonus if tapped) */
+export function tapRoomBubble(state, bubbleType, roomKey = null) {
+  const def = ROOM_BUBBLES[bubbleType];
+  if (!def) return { ok: false, error: 'INVALID_BUBBLE', state };
+  if (roomKey !== null && !state.rooms?.[roomKey]) {
+    return { ok: false, error: 'ROOM_NOT_FOUND', state };
+  }
+
+  const next = clone(state);
+  let floatText = '';
+  let floatKind = 'bubble';
+  let dirtyGain = 0;
+
+  if (bubbleType === 'transfer') {
+    dirtyGain = Math.round(def.baseDirty * next.buildingTier);
+    next.dirtyCash += dirtyGain;
+    next.stats.totalDirtyEarned += dirtyGain;
+    floatText = `+${dirtyGain.toLocaleString('en-US')} เทา`;
+    floatKind = 'ops';
+  } else if (bubbleType === 'slacker') {
+    next.morale = clamp(next.morale + def.morale, 0, 100);
+    for (const s of next.staff) {
+      s.loyalty = clamp(s.loyalty + def.loyalty, 0, 100);
+    }
+    floatText = `ขวัญ +${def.morale} · ภักดี +${def.loyalty}`;
+    floatKind = 'support';
+  } else if (bubbleType === 'patrol') {
+    next.heat = clamp(Number((next.heat + def.heatDelta).toFixed(2)), 0, 100);
+    if (next.heat < 100) next.raidAlertWeeks = 0;
+    floatText = `ความเสี่ยง ${def.heatDelta}%`;
+    floatKind = 'front';
+  }
+
+  next.stats.bubblesTapped = safeNum(next.stats.bubblesTapped, 0) + 1;
+  return { ok: true, bubbleType, roomKey, dirtyGain, floatText, floatKind, state: next };
+}
+
+/** v1.5 Evaluate current sequential Boss Mission status */
+export function getCurrentMissionStatus(state) {
+  const idx = Math.round(clamp(safeNum(state.missionIndex, 0), 0, BOSS_MISSIONS.length));
+  if (idx >= BOSS_MISSIONS.length) {
+    return { mission: null, index: idx, total: BOSS_MISSIONS.length, completed: false, allDone: true };
+  }
+  const mission = BOSS_MISSIONS[idx];
+  const rooms = Object.entries(state.rooms || {});
+  let completed = false;
+
+  switch (mission.id) {
+    case 'm_hire_2':
+      completed = (state.staff || []).length >= 2;
+      break;
+    case 'm_upgrade_lv2':
+      completed = rooms.some(([, r]) => (r.level || 1) >= 2);
+      break;
+    case 'm_unlock_script_2':
+      completed = Object.entries(state.scripts || {}).some(
+        ([sid, sc]) => sid !== 'sc_parcel' && sc?.unlocked
+      );
+      break;
+    case 'm_any_combo': {
+      const c = getActiveCombos(state);
+      completed =
+        c.bobaCoverKeys.size > 0 ||
+        c.voiceRomanceFloors.size > 0 ||
+        c.cleanSweep ||
+        c.undergroundLoop;
+      break;
+    }
+    case 'm_tier_2':
+      completed = state.buildingTier >= 2;
+      break;
+    case 'm_b1_2_rooms':
+      completed = rooms.filter(([k]) => k.startsWith('B1_')).length >= 2;
+      break;
+    case 'm_vip_1':
+      completed = safeNum(state.stats?.vipHeistsCompleted, 0) >= 1;
+      break;
+    case 'm_rd_script':
+      completed = (state.codex?.scriptsCrafted || []).length >= 1;
+      break;
+    case 'm_tier_3':
+      completed = state.buildingTier >= 3;
+      break;
+    case 'm_clean_2_5m':
+      completed = state.cleanCash >= 2_500_000;
+      break;
+    default:
+      completed = false;
+  }
+
+  return { mission, index: idx, total: BOSS_MISSIONS.length, completed, allDone: false };
+}
+
+/** v1.5 Claim reward for the current Boss Mission and advance to the next one */
+export function claimMissionReward(state) {
+  const status = getCurrentMissionStatus(state);
+  if (status.allDone || !status.mission) {
+    return { ok: false, error: 'ALL_MISSIONS_DONE', state };
+  }
+  if (!status.completed) {
+    return { ok: false, error: 'MISSION_NOT_COMPLETED', state };
+  }
+
+  const next = clone(state);
+  const rw = status.mission.reward || {};
+  if (rw.dirtyCash) {
+    next.dirtyCash += rw.dirtyCash;
+    next.stats.totalDirtyEarned += rw.dirtyCash;
+  }
+  if (rw.cleanCash) {
+    next.cleanCash += rw.cleanCash;
+    next.stats.totalCleanFromFront += rw.cleanCash;
+  }
+  if (rw.heat) {
+    next.heat = clamp(Number((next.heat + rw.heat).toFixed(2)), 0, 100);
+    if (next.heat < 100) next.raidAlertWeeks = 0;
+  }
+  if (rw.morale) {
+    next.morale = clamp(next.morale + rw.morale, 0, 100);
+  }
+  if (rw.sims) {
+    next.resources.sims += rw.sims;
+  }
+  if (rw.leads) {
+    next.resources.leads += rw.leads;
+  }
+  next.missionIndex = status.index + 1;
+  return { ok: true, mission: status.mission, rewardLabel: status.mission.rewardLabel, state: next };
+}
+
+export { claimMissionReward as claimBossMission };
 
 /** Check whether a satirical event is eligible for the current buildingTier / heat */
 export function isEventEligible(state, ev) {
@@ -1105,6 +1344,9 @@ export function resolveEvent(state, choiceIndex, rng = Math.random, wallet = 'di
     const map = ['bribe', 'relocate', 'surrender'];
     return resolveRaid(state, map[choiceIndex] || 'surrender', wallet);
   }
+  if (ev.type === 'vip_heist') {
+    return resolveVipHeist(state, choiceIndex === 0);
+  }
 
   const choice = ev.choices?.[choiceIndex];
   if (!choice) return { ok: false, error: 'INVALID_CHOICE', state };
@@ -1159,8 +1401,19 @@ export function resolveEvent(state, choiceIndex, rng = Math.random, wallet = 'di
       next.stats.totalCleanFromFront += choice.cleanCash;
     }
   }
+  if (choice.sims) {
+    next.resources.sims = Math.max(0, next.resources.sims + choice.sims);
+  }
   if (choice.leads) {
     next.resources.leads = Math.max(0, next.resources.leads + choice.leads);
+  }
+  if (choice.launderAmount > 0) {
+    const moved = Math.min(next.dirtyCash, Math.round(choice.launderAmount));
+    if (moved > 0) {
+      next.dirtyCash -= moved;
+      next.cleanCash += moved;
+      next.stats.totalCleanFromScam += moved;
+    }
   }
   if (choice.mules) {
     next.resources.mules = Math.max(0, next.resources.mules + choice.mules);
@@ -1270,26 +1523,64 @@ export function tickWeek(state, rng = Math.random) {
     overLaunderHeat: 0,
     heatDelta: 0,
     haltedRooms: [],
+    roomOutputs: {},
     monthlySummary: null,
     raidTriggered: false,
+    vipTriggered: false,
     ending: null
   };
 
   // 1. B1 Support Production & Passive Effects
   let shredderHeatReduction = 0;
   let breakRoomCount = 0;
-  for (const room of Object.values(next.rooms)) {
+  for (const [roomKey, room] of Object.entries(next.rooms)) {
     const def = ROOMS[room.type];
     if (!def || def.zone !== 'support') continue;
     const lvlMult = ECONOMY.LEVEL_MULTS[(room.level || 1) - 1] || 1;
     if (def.simsProduced) {
-      next.resources.sims += Math.round(def.simsProduced * lvlMult * arch.b1ProdMult);
+      const simsGain = Math.round(def.simsProduced * lvlMult * arch.b1ProdMult);
+      next.resources.sims += simsGain;
+      report.roomOutputs[roomKey] = {
+        dirty: 0,
+        clean: 0,
+        laundered: 0,
+        sims: simsGain,
+        leads: 0,
+        heatDelta: 0,
+        moraleDelta: 0,
+        label: `+${simsGain} ซิม`,
+        kind: 'support'
+      };
     }
     if (def.leadsProduced) {
-      next.resources.leads += Math.round(def.leadsProduced * lvlMult * arch.b1ProdMult);
+      const leadsGain = Math.round(def.leadsProduced * lvlMult * arch.b1ProdMult);
+      next.resources.leads += leadsGain;
+      report.roomOutputs[roomKey] = {
+        dirty: 0,
+        clean: 0,
+        laundered: 0,
+        sims: 0,
+        leads: leadsGain,
+        heatDelta: 0,
+        moraleDelta: 0,
+        label: `+${leadsGain} รายชื่อ`,
+        kind: 'support'
+      };
     }
     if (def.heatReduction) {
-      shredderHeatReduction += def.heatReduction * lvlMult * arch.b1ProdMult;
+      const heatRed = Number((def.heatReduction * lvlMult * arch.b1ProdMult).toFixed(1));
+      shredderHeatReduction += heatRed;
+      report.roomOutputs[roomKey] = {
+        dirty: 0,
+        clean: 0,
+        laundered: 0,
+        sims: 0,
+        leads: 0,
+        heatDelta: -heatRed,
+        moraleDelta: 0,
+        label: `-${heatRed}% เสี่ยง`,
+        kind: 'support'
+      };
     }
     if (room.type === 'break_room') {
       breakRoomCount += 1;
@@ -1297,6 +1588,17 @@ export function tickWeek(state, rng = Math.random) {
       for (const s of next.staff) {
         s.loyalty = clamp(s.loyalty + 1, 0, 100);
       }
+      report.roomOutputs[roomKey] = {
+        dirty: 0,
+        clean: 0,
+        laundered: 0,
+        sims: 0,
+        leads: 0,
+        heatDelta: 0,
+        moraleDelta: def.moralePerWeek,
+        label: `+${def.moralePerWeek} ขวัญ`,
+        kind: 'support'
+      };
     }
   }
 
@@ -1401,6 +1703,19 @@ export function tickWeek(state, rng = Math.random) {
     next.dirtyCash += income;
     next.stats.totalDirtyEarned += income;
     report.dirtyEarned += income;
+    if (income > 0) {
+      report.roomOutputs[roomKey] = {
+        dirty: income,
+        clean: 0,
+        laundered: 0,
+        sims: 0,
+        leads: 0,
+        heatDelta: 0,
+        moraleDelta: 0,
+        label: `+${income.toLocaleString('en-US')} เทา`,
+        kind: 'ops'
+      };
+    }
 
     rawOpsHeat += def.baseHeat * scriptDef.heatMult * (overdrive ? 1.8 : 1);
   }
@@ -1432,6 +1747,26 @@ export function tickWeek(state, rng = Math.random) {
         report.overLaunderHeat += extraHeat;
       }
     }
+
+    const fmtLaunder =
+      amount >= 1000
+        ? `ฟอก +${Number((amount / 1000).toFixed(amount >= 10000 ? 0 : 1))}k`
+        : amount > 0
+          ? `ฟอก +${amount.toLocaleString('en-US')}`
+          : '';
+    report.roomOutputs[roomKey] = {
+      dirty: 0,
+      clean: legit,
+      legit,
+      laundered: amount,
+      sims: 0,
+      leads: 0,
+      heatDelta: 0,
+      moraleDelta: 0,
+      label: `+${legit.toLocaleString('en-US')} บาท`,
+      subLabel: fmtLaunder,
+      kind: 'front'
+    };
   }
 
   // 5. Script Freshness Update (Section 5.3)
@@ -1588,13 +1923,25 @@ export function tickWeek(state, rng = Math.random) {
     }
   } else {
     next.raidAlertWeeks = 0;
-    // Occasional satirical random event (if not payday and no raid)
-    if (!payday && rng() < 0.08) {
-      const ev = pickRandomEvent(next, rng);
-      if (ev) {
-        next.pendingEvent = clone(ev);
-        const recent = Array.isArray(next.recentEvents) ? next.recentEvents : [];
-        next.recentEvents = [...recent, ev.id].slice(-RECENT_EVENTS_LIMIT);
+    // v1.5 VIP Heist every 6-8 weeks, or satirical random event at 18% chance (if not payday and no raid)
+    if (!payday) {
+      const nextVipWeek = safeNum(next.nextVipWeek, 7);
+      if (next.week >= nextVipWeek) {
+        const vip = pickVipHeist(next, rng);
+        if (vip) {
+          next.pendingEvent = { ...clone(vip), type: 'vip_heist' };
+          const recentV = Array.isArray(next.recentVips) ? next.recentVips : [];
+          next.recentVips = [...recentV, vip.id].slice(-RECENT_VIPS_LIMIT);
+          next.nextVipWeek = next.week + 6 + Math.floor(rng() * 3); // 6 to 8 weeks
+          report.vipTriggered = true;
+        }
+      } else if (rng() < 0.18) {
+        const ev = pickRandomEvent(next, rng);
+        if (ev) {
+          next.pendingEvent = clone(ev);
+          const recent = Array.isArray(next.recentEvents) ? next.recentEvents : [];
+          next.recentEvents = [...recent, ev.id].slice(-RECENT_EVENTS_LIMIT);
+        }
       }
     }
   }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { createTimeController, TICK_DURATION_MS } from '../src/time.js';
 import { exportSaveCode, importSaveCode } from '../src/save.js';
-import { ROOMS, EVENTS_POOL } from '../src/data.js';
+import { ROOMS, EVENTS_POOL, VIP_HEISTS, BOSS_MISSIONS, ROOM_INTERACTIVE_EVENTS } from '../src/data.js';
 import {
   renderBuildingCrownSvg,
   renderRoomSceneSvg,
@@ -47,6 +47,14 @@ import {
   repayDebt,
   resolveRaid,
   resolveEvent,
+  canExecuteVipHeist,
+  pickVipHeist,
+  resolveVipHeist,
+  pickInteractiveRoomEvent,
+  tapRoomBubble,
+  getCurrentMissionStatus,
+  claimMissionReward,
+  claimBossMission,
   isEventEligible,
   pickRandomEvent,
   getEventChoiceAvailability,
@@ -893,4 +901,145 @@ test('v1.4.4 Dual-Wallet Spending: cleanCash (+0 Heat) vs dirtyCash (+Heat formu
   const blockedTier = upgradeBuilding(tierState);
   assert.equal(blockedTier.ok, false);
   assert.equal(blockedTier.error, 'INSUFFICIENT_CLEAN_CASH');
+});
+
+test('v1.5 Fun & Juice: roomOutputs, VIP Heist, Interactive Room Events, Boss Missions, and 18% event rate', () => {
+  // 1) roomOutputs returned by tickWeek for ops, front (with launder), and B1 support rooms
+  let s = createInitialState();
+  s.buildingTier = 2;
+  s.dirtyCash = 200_000;
+  s = buildRoom(s, 'B1_0', 'sim_farm', 'dirty').state;
+  s = buildRoom(s, 'B1_1', 'data_scrape', 'dirty').state;
+  s = buildRoom(s, 'B1_2', 'shredder', 'dirty').state;
+  const { report } = tickWeek(s, QUIET_RNG);
+  assert.ok(report.roomOutputs.F2_0);
+  assert.ok(report.roomOutputs.F2_0.dirty > 0);
+  assert.equal(report.roomOutputs.F2_0.clean, 0);
+  assert.ok(report.roomOutputs.F2_0.label.includes('เทา'));
+  assert.ok(report.roomOutputs.F1_0);
+  assert.ok(report.roomOutputs.F1_0.clean > 0);
+  assert.ok(report.roomOutputs.F1_0.laundered > 0);
+  assert.ok(report.roomOutputs.F1_0.label.includes('บาท'));
+  assert.ok(report.roomOutputs.F1_0.subLabel.includes('ฟอก +'));
+  assert.ok(report.roomOutputs.B1_0.sims > 0);
+  assert.ok(report.roomOutputs.B1_1.leads > 0);
+  assert.ok(report.roomOutputs.B1_2.heatDelta < 0);
+  assert.equal(typeof report.roomOutputs.B1_0.moraleDelta, 'number');
+
+  // 2) VIP Heist: 6 targets, triggers on nextVipWeek, reqScript/reqScripts/reqRoom/reqRooms, accept & skip, anti-repeat
+  assert.equal(VIP_HEISTS.length, 6);
+  let vipState = createInitialState();
+  vipState.week = 7;
+  vipState.nextVipWeek = 7;
+  vipState.heat = 10;
+  const tickedVip = tickWeek(vipState, () => 0.0); // triggers vip_car_tent (reqScript sc_parcel = unlocked)
+  assert.equal(tickedVip.report.vipTriggered, true);
+  assert.equal(tickedVip.state.pendingEvent?.type, 'vip_heist');
+  assert.ok(tickedVip.state.nextVipWeek >= 13 && tickedVip.state.nextVipWeek <= 15);
+  assert.equal(canExecuteVipHeist(tickedVip.state, tickedVip.state.pendingEvent).ok, true);
+
+  // reqRooms (any-of) check: vip_art_collector
+  const artVip = VIP_HEISTS.find((v) => v.id === 'vip_art_collector');
+  assert.equal(canExecuteVipHeist(createInitialState(), artVip).ok, false);
+  const withArt = { ...createInitialState(), rooms: { ...createInitialState().rooms, F1_1: { type: 'art_gallery', level: 1 } } };
+  assert.equal(canExecuteVipHeist(withArt, artVip).ok, true);
+
+  // reqScripts (any-of) check: vip_newbie_crypto
+  const cryptoVip = VIP_HEISTS.find((v) => v.id === 'vip_newbie_crypto');
+  assert.equal(canExecuteVipHeist(createInitialState(), cryptoVip).ok, false);
+  const withCrypto = { ...createInitialState(), scripts: { sc_parcel: { unlocked: true, freshness: 100 }, sc_crypto: { unlocked: true, freshness: 100 } } };
+  assert.equal(canExecuteVipHeist(withCrypto, cryptoVip).ok, true);
+
+  const accepted = resolveVipHeist(tickedVip.state, true);
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.outcome, 'completed');
+  assert.equal(accepted.state.stats.vipHeistsCompleted, 1);
+  assert.equal(accepted.state.dirtyCash, tickedVip.state.dirtyCash + tickedVip.state.pendingEvent.rewardDirty);
+  assert.equal(accepted.state.heat, tickedVip.state.heat + tickedVip.state.pendingEvent.heatGain);
+  assert.equal(accepted.state.pendingEvent, null);
+
+  // Skip VIP safely without penalty
+  let skipState = createInitialState();
+  skipState.pendingEvent = { ...VIP_HEISTS[1], type: 'vip_heist' }; // vip_amulet_madam (needs sc_romance)
+  assert.equal(canExecuteVipHeist(skipState, skipState.pendingEvent).ok, false);
+  assert.equal(resolveVipHeist(skipState, true).ok, false);
+  const skipped = resolveVipHeist(skipState, false);
+  assert.equal(skipped.ok, true);
+  assert.equal(skipped.outcome, 'skipped');
+  assert.equal(skipped.state.heat, skipState.heat);
+  assert.equal(skipped.state.dirtyCash, skipState.dirtyCash);
+
+  // Pick VIP avoids recentVips
+  const nextPick = pickVipHeist(tickedVip.state, () => 0.0);
+  assert.notEqual(nextPick.id, tickedVip.state.pendingEvent.id);
+
+  // 3) Interactive Room Events (6 events, 2 choices each, launderAmount & sims/leads)
+  assert.equal(ROOM_INTERACTIVE_EVENTS.length, 6);
+  const frontEv = pickInteractiveRoomEvent(createInitialState(), 'F1_0', () => 0.0);
+  assert.equal(frontEv.type, 'room_interactive');
+  assert.equal(frontEv.roomKey, 'F1_0');
+  assert.equal(frontEv.choices.length, 2);
+
+  // Test bulk order launderAmount choice
+  let bulkState = createInitialState();
+  bulkState.dirtyCash = 20_000;
+  bulkState.cleanCash = 0;
+  bulkState.heat = 10;
+  bulkState.pendingEvent = { ...ROOM_INTERACTIVE_EVENTS.find((e) => e.id === 're_bulk_order'), type: 'room_interactive', roomKey: 'F1_0' };
+  const bulkRes = resolveEvent(bulkState, 1, QUIET_RNG);
+  assert.equal(bulkRes.ok, true);
+  assert.equal(bulkRes.state.dirtyCash, 8_000);
+  assert.equal(bulkRes.state.cleanCash, 12_000);
+  assert.equal(bulkRes.state.heat, 13);
+
+  // Test server overheat sims/leads choice
+  let srvState = createInitialState();
+  srvState.resources.sims = 10;
+  srvState.resources.leads = 10;
+  srvState.pendingEvent = { ...ROOM_INTERACTIVE_EVENTS.find((e) => e.id === 're_server_overheat'), type: 'room_interactive', roomKey: 'B1_0' };
+  const srvRes = resolveEvent(srvState, 0, QUIET_RNG);
+  assert.equal(srvRes.ok, true);
+  assert.equal(srvRes.state.resources.sims, 25);
+  assert.equal(srvRes.state.resources.leads, 25);
+
+  // Legacy tapRoomBubble still works
+  let bubState = createInitialState();
+  bubState.buildingTier = 2;
+  const b1 = tapRoomBubble(bubState, 'transfer', 'F2_0');
+  assert.equal(b1.ok, true);
+  assert.equal(b1.dirtyGain, 7_000);
+
+  // 4) Boss Missions: 10 sequential missions + claimBossMission + migrateState safety
+  assert.equal(BOSS_MISSIONS.length, 10);
+  assert.equal(claimBossMission, claimMissionReward);
+  let mState = createInitialState();
+  let m0 = getCurrentMissionStatus(mState);
+  assert.equal(m0.index, 0);
+  assert.equal(m0.completed, false);
+  assert.equal(claimBossMission(mState).ok, false);
+
+  // Hire 2nd staff -> Mission 1 ready
+  mState = hireStaff(mState, { skill: 1, name: 'น้องสอง', wallet: 'dirty' }, QUIET_RNG).state;
+  m0 = getCurrentMissionStatus(mState);
+  assert.equal(m0.completed, true);
+  const claimed0 = claimBossMission(mState);
+  assert.equal(claimed0.ok, true);
+  assert.equal(claimed0.state.dirtyCash, mState.dirtyCash + 8_000);
+  assert.equal(claimed0.state.missionIndex, 1);
+
+  // 5) Main event trigger rate is 18% (0.17 triggers, 0.19 does not)
+  let evRateState = createInitialState();
+  evRateState.week = 2;
+  evRateState.nextVipWeek = 99;
+  const triggered17 = tickWeek(evRateState, () => 0.17);
+  assert.ok(triggered17.state.pendingEvent);
+  const skipped19 = tickWeek(evRateState, () => 0.19);
+  assert.equal(skipped19.state.pendingEvent, null);
+
+  // Old save migration safety (supports recentVipHeists alias)
+  const migratedOld = migrateState({ week: 12, dirtyCash: 5000, recentVipHeists: ['vip_car_tent'] });
+  assert.equal(migratedOld.missionIndex, 0);
+  assert.deepEqual(migratedOld.recentVips, ['vip_car_tent']);
+  assert.equal(migratedOld.stats.vipHeistsCompleted, 0);
+  assert.equal(migratedOld.stats.bubblesTapped, 0);
 });

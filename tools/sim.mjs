@@ -31,6 +31,10 @@ import {
   repayDebt,
   resolveRaid,
   resolveEvent,
+  canExecuteVipHeist,
+  resolveVipHeist,
+  getCurrentMissionStatus,
+  claimMissionReward,
   retireNow,
   tickWeek
 } from '../src/engine.js';
@@ -98,6 +102,12 @@ function runBotStep(state, rng, aggression) {
       }
       return resolveRaid(s, 'surrender').state;
     }
+    if (s.pendingEvent.type === 'vip_heist') {
+      const check = canExecuteVipHeist(s, s.pendingEvent);
+      const heatAfter = s.heat + (s.pendingEvent.heatGain || 15);
+      const wantAccept = check.ok && heatAfter <= (aggression > 0.5 ? 88 : 75);
+      return resolveVipHeist(s, wantAccept).state;
+    }
     // Regular satirical event: pick safer choice 0 if affordable, else choice 1
     const c0 = s.pendingEvent.choices?.[0];
     const needCash =
@@ -112,6 +122,11 @@ function runBotStep(state, rng, aggression) {
     const choiceIdx = canPay0 ? 0 : 1;
     const res = resolveEvent(s, choiceIdx, rng, evWallet);
     return res.ok ? res.state : resolveEvent(s, 1, rng, 'dirty').state;
+  }
+
+  // 1.5 Claim completed Boss Mission reward if ready
+  if (getCurrentMissionStatus(s).completed) {
+    s = claimMissionReward(s).state;
   }
 
   // 2. Retire as soon as 5,000,000 cleanCash is reached
