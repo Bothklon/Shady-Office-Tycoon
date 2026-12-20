@@ -283,14 +283,12 @@ root.addEventListener('click', (e) => {
   }
 
   if (action === 'start-new-game') {
-    let initial = createInitialState({
-      bossName: uiState.bossName.trim() || 'บอสใหญ่',
-      archetype: uiState.selectedArchetype
-    });
-    const runTutorial = !hasSeenTutorial();
-    if (runTutorial) {
-      initial = prepareEmptyStarterForTutorial(initial);
-    }
+    const initial = prepareEmptyStarterForTutorial(
+      createInitialState({
+        bossName: uiState.bossName.trim() || 'บอสใหญ่',
+        archetype: uiState.selectedArchetype
+      })
+    );
     gameState = initial;
     writeLocalSave(gameState);
     uiState.hasSavedGame = true;
@@ -301,12 +299,7 @@ root.addEventListener('click', (e) => {
     uiState.pendingBuildSlotKey = null;
     resetBubbleTimer();
     timeCtrl.resetProgress();
-    if (runTutorial) {
-      openTutorial(1);
-    } else {
-      uiState.tutorialStep = null;
-      timeCtrl.setSpeed(1);
-    }
+    openTutorial(1);
     render();
     return;
   }
@@ -320,12 +313,8 @@ root.addEventListener('click', (e) => {
       uiState.monthlyReport = null;
       uiState.placementRoomType = null;
       uiState.pendingBuildSlotKey = null;
+      uiState.tutorialStep = null;
       timeCtrl.resetProgress();
-      if (!hasSeenTutorial()) {
-        openTutorial(timeCtrl.getSnapshot().speed || 1);
-      } else {
-        uiState.tutorialStep = null;
-      }
       render();
     }
     return;
