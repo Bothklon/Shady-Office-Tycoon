@@ -3216,63 +3216,35 @@ export function renderStreetSceneSvg(heat) {
     <line x1="8" y1="49" x2="352" y2="49" stroke="${dashCol}" stroke-width="2.2" stroke-dasharray="16 12" opacity="0.75"/>
   `;
 
-  const walkerWrap = (charSvg) => `
-    <!-- Single Full-Map Sidewalk Walker (left -40px -> right 400px, guaranteed headroom inside 360x68) -->
-    <g class="street-walker-track">
-      <g class="street-walker-bob">
-        ${charSvg}
-      </g>
-    </g>
-  `;
-
   if (h >= 80) {
-    const officerWalker = walkerWrap(
-      drawCharacter({
-        x: 0,
-        y: 27.5,
-        scale: 0.138,
-        top: '#3B4A59',
-        legs: '#262B36',
-        hairStyle: 'short',
-        hc: '#26201D',
-        acc: ['vest', 'shades'],
-        skin: 1,
-        mood: 'focused',
-        prop: 'radio'
-      })
-    );
-
     return {
       cls: 'heat-high',
-      caption: 'Heat 80%+ · รถสายตรวจเปิดไซเรน + ตำรวจนอกเครื่องแบบเดินตรวจพื้นที่',
+      caption: 'Heat 80%+ · รถสายตรวจจอดเปิดไฟไซเรนตรวจพื้นที่หน้าตึก',
       svg: `
         <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
           ${streetBase('#9B9082', '#312F2E', '#C84637', '#E8B84A', '#FFD394')}
-          ${officerWalker}
 
-          <!-- Large Proportional Police Patrol Car (Paper-Cut Cream Backing, base x=0..136 -> full-map -160px..380px) -->
-          <g class="street-patrol-drive">
-            <g transform="translate(0, 17)">
-              <ellipse cx="68" cy="41" rx="64" ry="5" fill="${PM_INK}" opacity="0.32"/>
-              <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="${PM_CREAM}" stroke="${PM_CREAM}" stroke-width="4" stroke-linejoin="round"/>
-              <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="#F8F3E6" stroke="${PM_INK}" stroke-width="1.8" stroke-linejoin="round"/>
-              <rect x="4" y="25" width="130" height="6.5" fill="#B8362C"/>
-              <text x="68" y="30.2" text-anchor="middle" fill="#FFFDF7" font-size="6.2" font-weight="800">POLICE · สายตรวจ</text>
-              <polygon points="30,9 58,9 58,18 18,18" fill="#414B5C" stroke="${PM_INK}" stroke-width="1.2"/>
-              <polygon points="64,9 93,9 108,18 64,18" fill="#414B5C" stroke="${PM_INK}" stroke-width="1.2"/>
-              <path d="M36 9h5l-6 9h-5zM74 9h5l-6 9h-5z" fill="#FFFDF7" opacity="0.25"/>
-              <!-- Red-Blue Siren Lightbar (flat glow cones, zero filter) -->
-              <polygon class="beacon-red" points="56,4 38,-6 62,-6" fill="#EF4444" opacity="0.4"/>
-              <polygon class="beacon-blue" points="70,4 64,-6 88,-6" fill="#3B82F6" opacity="0.4"/>
-              <rect class="beacon-red" x="52" y="1" width="11" height="5" rx="1.2" fill="#EF4444" stroke="${PM_INK}" stroke-width="1.1"/>
-              <rect class="beacon-blue" x="63" y="1" width="11" height="5" rx="1.2" fill="#3B82F6" stroke="${PM_INK}" stroke-width="1.1"/>
-              <rect x="128" y="20" width="6" height="4" rx="1" fill="#FFE066" stroke="${PM_INK}" stroke-width="0.9"/>
-              <rect x="3" y="20" width="5" height="4" rx="1" fill="#EF4444" stroke="${PM_INK}" stroke-width="0.9"/>
-              <circle cx="32" cy="37" r="8.5" fill="#231A14" stroke="${PM_CREAM}" stroke-width="1.6"/>
-              <circle cx="32" cy="37" r="4" fill="#9E978B"/>
-              <circle cx="106" cy="37" r="8.5" fill="#231A14" stroke="${PM_CREAM}" stroke-width="1.6"/>
-              <circle cx="106" cy="37" r="4" fill="#9E978B"/>
-            </g>
+          <!-- Parked Police Patrol Car with Flashing Red-Blue Siren (Paper-Cut Cream Backing) -->
+          <g transform="translate(42, 17)">
+            <ellipse cx="68" cy="41" rx="64" ry="5" fill="${PM_INK}" opacity="0.32"/>
+            <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="${PM_CREAM}" stroke="${PM_CREAM}" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="#F8F3E6" stroke="${PM_INK}" stroke-width="1.8" stroke-linejoin="round"/>
+            <rect x="4" y="25" width="130" height="6.5" fill="#B8362C"/>
+            <text x="68" y="30.2" text-anchor="middle" fill="#FFFDF7" font-size="6.2" font-weight="800">POLICE · สายตรวจ</text>
+            <polygon points="30,9 58,9 58,18 18,18" fill="#414B5C" stroke="${PM_INK}" stroke-width="1.2"/>
+            <polygon points="64,9 93,9 108,18 64,18" fill="#414B5C" stroke="${PM_INK}" stroke-width="1.2"/>
+            <path d="M36 9h5l-6 9h-5zM74 9h5l-6 9h-5z" fill="#FFFDF7" opacity="0.25"/>
+            <!-- Red-Blue Siren Lightbar (flat glow cones, zero filter) -->
+            <polygon class="beacon-red" points="56,4 38,-6 62,-6" fill="#EF4444" opacity="0.4"/>
+            <polygon class="beacon-blue" points="70,4 64,-6 88,-6" fill="#3B82F6" opacity="0.4"/>
+            <rect class="beacon-red" x="52" y="1" width="11" height="5" rx="1.2" fill="#EF4444" stroke="${PM_INK}" stroke-width="1.1"/>
+            <rect class="beacon-blue" x="63" y="1" width="11" height="5" rx="1.2" fill="#3B82F6" stroke="${PM_INK}" stroke-width="1.1"/>
+            <rect x="128" y="20" width="6" height="4" rx="1" fill="#FFE066" stroke="${PM_INK}" stroke-width="0.9"/>
+            <rect x="3" y="20" width="5" height="4" rx="1" fill="#EF4444" stroke="${PM_INK}" stroke-width="0.9"/>
+            <circle cx="32" cy="37" r="8.5" fill="#231A14" stroke="${PM_CREAM}" stroke-width="1.6"/>
+            <circle cx="32" cy="37" r="4" fill="#9E978B"/>
+            <circle cx="106" cy="37" r="8.5" fill="#231A14" stroke="${PM_CREAM}" stroke-width="1.6"/>
+            <circle cx="106" cy="37" r="4" fill="#9E978B"/>
           </g>
 
           <!-- Radio Signal Arcs + Callout Tag -->
@@ -3289,31 +3261,14 @@ export function renderStreetSceneSvg(heat) {
   }
 
   if (h >= 50) {
-    const gossipWalker = walkerWrap(
-      drawCharacter({
-        x: 0,
-        y: 27.5,
-        scale: 0.138,
-        top: '#D98E2B',
-        legs: '#343A46',
-        hairStyle: 'cap',
-        hc: '#2A221E',
-        acc: ['vest'],
-        skin: 1,
-        mood: 'focused',
-        prop: 'camera'
-      })
-    );
-
     return {
       cls: 'heat-mid',
-      caption: 'Heat 50–79% · รถตู้ติดฟิล์มดำจอดแช่ + คนเพจแฉเดินด้อมๆ มองๆ',
+      caption: 'Heat 50–79% · รถตู้ติดฟิล์มดำจอดนิ่งหน้าตึก + แสงแฟลชเพจแฉ',
       svg: `
         <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
           ${streetBase('#A89D8D', '#3B3835', '#D98E2B', '#EFE8D8', '#FFE49E')}
-          ${gossipWalker}
 
-          <!-- Large Proportional Black Tinted Van (Paper-Cut Cream Backing) -->
+          <!-- Parked Black Tinted Van (Paper-Cut Cream Backing) -->
           <g transform="translate(52, 15)">
             <ellipse cx="70" cy="45" rx="66" ry="5" fill="${PM_INK}" opacity="0.34"/>
             <path d="M6 10q0-6 7-6h90l22 14q7 2 7 9v14H6z" fill="${PM_CREAM}" stroke="${PM_CREAM}" stroke-width="4" stroke-linejoin="round"/>
@@ -3323,7 +3278,7 @@ export function renderStreetSceneSvg(heat) {
             <rect x="54" y="9" width="34" height="13" rx="1.5" fill="#141317" stroke="#5A5560" stroke-width="1.1"/>
             <polygon points="93,9 102,9 118,21 93,21" fill="#141317" stroke="#5A5560" stroke-width="1.1"/>
             <path d="M22 9h6l-7 13h-6zM62 9h6l-7 13h-6z" fill="#FFFDF7" opacity="0.14"/>
-            <!-- Hidden Camera Lens + Bright Star Flash Bursting Out of Tinted Side Window -->
+            <!-- Hidden Camera Lens + Subtle Blinking Star Flash from Tinted Window -->
             <circle cx="71" cy="15.5" r="3.4" fill="#323842" stroke="#8C96A6" stroke-width="1"/>
             <circle cx="71" cy="15.5" r="1.4" fill="#7DE0FF"/>
             <g class="street-flash" transform="translate(71, 13)">
@@ -3354,45 +3309,13 @@ export function renderStreetSceneSvg(heat) {
     };
   }
 
-  // Heat 0-49%: Quiet shophouse street with 1 casual passerby walking across + compact sedan cruising gently
-  const casualWalker = walkerWrap(
-    drawCharacter({
-      x: 0,
-      y: 27.5,
-      scale: 0.138,
-      top: '#2A9D8F',
-      legs: '#3B4C6E',
-      hairStyle: 'bob',
-      hc: '#3B2820',
-      mood: 'happy',
-      prop: 'cup'
-    })
-  );
-
+  // Heat 0-49%: Calm empty shophouse street (no vehicles, no pedestrians — event-only street telemetry)
   return {
     cls: '',
-    caption: 'Heat ปกติ · ถนนหน้าตึกเงียบสงบดี ลูกค้าเดินผ่านปกติ',
+    caption: 'Heat ปกติ · ถนนหน้าตึกเงียบสงบดี ไม่มีเหตุผิดปกติ',
     svg: `
       <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
         ${streetBase('#B8AD9B', '#46433F', '#7A7268', '#EFE8D8')}
-        ${casualWalker}
-
-        <!-- Casual Compact Sedan Cruising Full-Map (base x=0..95 -> full-map -115px..380px) -->
-        <g class="street-calm-drive">
-          <g transform="translate(0, 22)">
-            <ellipse cx="48" cy="35" rx="44" ry="4" fill="${PM_INK}" opacity="0.28"/>
-            <path d="M10 15L23 5h42l14 10h12q4 0 4 4v12H4V19q0-4 6-4z" fill="${PM_CREAM}" stroke="${PM_CREAM}" stroke-width="3.6" stroke-linejoin="round"/>
-            <path d="M10 15L23 5h42l14 10h12q4 0 4 4v12H4V19q0-4 6-4z" fill="#6D9B93" stroke="${PM_INK}" stroke-width="1.6" stroke-linejoin="round"/>
-            <polygon points="25,8 44,8 44,15 15,15" fill="#DCEAE8" stroke="${PM_INK}" stroke-width="1.1"/>
-            <polygon points="49,8 64,8 75,15 49,15" fill="#DCEAE8" stroke="${PM_INK}" stroke-width="1.1"/>
-            <rect x="89" y="18" width="5" height="3.5" rx="0.8" fill="#FFE699" stroke="${PM_INK}" stroke-width="0.8"/>
-            <rect x="4" y="18" width="4" height="3.5" rx="0.8" fill="#C84637" stroke="${PM_INK}" stroke-width="0.8"/>
-            <circle cx="24" cy="31" r="6.8" fill="#231A14" stroke="${PM_CREAM}" stroke-width="1.4"/>
-            <circle cx="24" cy="31" r="3" fill="#B5ADA0"/>
-            <circle cx="74" cy="31" r="6.8" fill="#231A14" stroke="${PM_CREAM}" stroke-width="1.4"/>
-            <circle cx="74" cy="31" r="3" fill="#B5ADA0"/>
-          </g>
-        </g>
       </svg>
     `
   };
