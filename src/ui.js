@@ -181,7 +181,7 @@ function renderStartScreen(uiState) {
   return `
     <div class="start-screen">
       <div class="start-header">
-        <h1>ออฟฟิศสายเทาตลกร้าย</h1>
+        <h1>ออฟฟิศสายเทาตลกร้าย <span class="version-badge num">v1.0</span></h1>
         <p>ปั้นเงินครบ 5,000,000 บาทใน 5 ปี (240 สัปดาห์)</p>
       </div>
 
@@ -274,10 +274,14 @@ function renderBuildingStage(state, uiState) {
             : null;
           const bubbleLabel = bubbleDef ? bubbleDef.bubbleLabel || bubbleDef.label : '';
           const bubbleCls = bubbleDef ? bubbleDef.id : '';
+          const isTutorialTarget =
+            (uiState.tutorialStep === 'inspect_front' &&
+              !uiState.modal &&
+              (key === 'F1_0' || (!state.rooms.F1_0 && floor === 'F1' && slot === 0)));
           return `
             <button
               type="button"
-              class="room-slot zone-${def.zone} ${def.zone === 'ops' && !room.staffId ? 'is-vacant' : ''}"
+              class="room-slot zone-${def.zone} ${def.zone === 'ops' && !room.staffId ? 'is-vacant' : ''} ${isTutorialTarget ? 'tutorial-spotlight' : ''}"
               data-action="open-room"
               data-room-key="${key}"
             >
@@ -305,10 +309,14 @@ function renderBuildingStage(state, uiState) {
         }
 
         const canPlaceHere = Boolean(placingDef && placingDef.allowedFloors.includes(floor));
+        const isTutorialEmptyTarget =
+          !uiState.modal &&
+          ((uiState.tutorialStep === 'build_ops' && key === 'F2_0') ||
+            (uiState.tutorialStep === 'build_front' && key === 'F1_0'));
         return `
           <button
             type="button"
-            class="room-slot is-empty ${canPlaceHere ? 'is-placeable' : ''}"
+            class="room-slot is-empty ${canPlaceHere ? 'is-placeable' : ''} ${isTutorialEmptyTarget ? 'tutorial-spotlight' : ''}"
             data-action="${canPlaceHere ? 'place-room-slot' : 'open-build-for-slot'}"
             data-room-key="${key}"
           >
@@ -1144,67 +1152,7 @@ function renderModal(state, uiState, unlocked, badges) {
   `;
 
   if (uiState.modal === 'tutorial') {
-    const step = Math.max(0, Math.min(TUTORIAL_CARDS.length - 1, Number(uiState.tutorialStep) || 0));
-    const card = TUTORIAL_CARDS[step];
-    const isLast = step === TUTORIAL_CARDS.length - 1;
-    const dots = TUTORIAL_CARDS.map(
-      (_, idx) => `
-        <span
-          class="tutorial-dot ${idx === step ? 'is-active' : ''}"
-          aria-hidden="true"
-        ></span>
-      `
-    ).join('');
-
-    return `
-      <div class="modal-backdrop">
-        <div class="modal-card tutorial-modal-card" role="dialog" aria-modal="true" aria-label="บทสอนเล่นเบื้องต้น">
-          <div class="modal-header tutorial-header">
-            <div class="tutorial-header-left">
-              <h2>วิธีเล่นเบื้องต้น</h2>
-              <span class="tutorial-step-pill num">${step + 1} / ${TUTORIAL_CARDS.length}</span>
-            </div>
-            <button type="button" class="btn modal-close-btn tutorial-skip-btn" data-action="tutorial-close">
-              ข้าม
-            </button>
-          </div>
-          <div class="modal-body tutorial-body">
-            <div class="tutorial-pause-chip">
-              <span>⏸ หยุดเวลาชั่วคราว</span>
-            </div>
-
-            <div class="section-box tutorial-card-box">
-              ${renderTutorialIllustration(step)}
-              <span class="tutorial-card-badge">${escapeHtml(card.badge)}</span>
-              <h3 class="tutorial-card-title">${escapeHtml(card.title)}</h3>
-              <p class="tutorial-card-text">${card.bodyHtml}</p>
-            </div>
-
-            <div class="tutorial-dots-row" aria-label="หน้าบทสอน ${step + 1} จาก ${TUTORIAL_CARDS.length}">
-              ${dots}
-            </div>
-
-            <div class="btn-row tutorial-nav-row">
-              <button
-                type="button"
-                class="btn"
-                data-action="tutorial-prev"
-                ${step === 0 ? 'disabled' : ''}
-              >
-                ย้อนกลับ
-              </button>
-              <button
-                type="button"
-                class="btn btn-primary"
-                data-action="${isLast ? 'tutorial-close' : 'tutorial-next'}"
-              >
-                ${isLast ? 'เริ่มลุย!' : 'ถัดไป'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
+    return '';
   }
 
   // Priority 0: Support & In-App Guide overlays (accessible from Start, Play, and Ending screens)
@@ -1642,8 +1590,11 @@ function renderModal(state, uiState, unlocked, badges) {
                       : r.zone === 'ops'
                       ? `ฐาน ${fmtCompact(r.baseIncome)}/ส. · ความเสี่ยง +${r.baseHeat}`
                       : 'ห้องสนับสนุนชั้นใต้ดิน';
+                  const isTutorialBuildBtn =
+                    (uiState.tutorialStep === 'build_ops' && r.id === 'parcel_call') ||
+                    (uiState.tutorialStep === 'build_front' && r.id === 'laundry');
                   return `
-                    <div class="item-card room-build-card">
+                    <div class="item-card room-build-card ${isTutorialBuildBtn ? 'tutorial-spotlight' : ''}">
                       <div class="row-between">
                         <div class="room-title-group">
                           ${renderRoomMiniIconSvg(r.id)}
@@ -1657,12 +1608,12 @@ function renderModal(state, uiState, unlocked, badges) {
                       </div>
                       <button
                         type="button"
-                        class="btn btn-primary btn-block"
+                        class="btn btn-primary btn-block ${isTutorialBuildBtn ? 'tutorial-spotlight-btn' : ''}"
                         data-action="start-placement"
                         data-room-type="${r.id}"
                         ${!pay.canPaySelected ? 'disabled' : ''}
                       >
-                        เลือกช่องวางห้องนี้
+                        ${isTutorialBuildBtn ? `สร้าง ${escapeHtml(r.name)} เลย` : 'เลือกช่องวางห้องนี้'}
                       </button>
                       ${pay.switchHint ? `<div class="muted-text wallet-hint">${pay.switchHint}</div>` : ''}
                     </div>
@@ -1918,6 +1869,7 @@ function renderModal(state, uiState, unlocked, badges) {
               <button type="button" class="btn btn-danger btn-block" data-action="reset-game">
                 ล้างเซฟและเริ่มเกมใหม่
               </button>
+              <div class="settings-version num">Shady Office Tycoon · v1.0</div>
             </div>
           </div>
         </div>
@@ -1974,26 +1926,28 @@ export function renderApp(root, state, uiState, timeSnap) {
         </div>
       </div>
 
-      <div class="hud-heat-row">
-        <div class="heat-wrap">
-          <div class="heat-header num">
-            <span>ความเสี่ยง${state.raidAlertWeeks > 0 ? ` · เตือน ${state.raidAlertWeeks}ส.` : state.connections.copInformant ? ' · มีสาย' : ''}</span>
-            <strong class="heat-pct ${heatCls}">${heatPct}%</strong>
-          </div>
-          <div class="heat-bar-track">
-            <div class="heat-bar-fill ${heatCls}" style="width: ${heatPct}%;"></div>
+      <div class="hud-spotlight-zone ${uiState.tutorialStep === 'explain_hud' && !uiState.modal ? 'tutorial-spotlight' : ''}">
+        <div class="hud-heat-row">
+          <div class="heat-wrap">
+            <div class="heat-header num">
+              <span>ความเสี่ยง${state.raidAlertWeeks > 0 ? ` · เตือน ${state.raidAlertWeeks}ส.` : state.connections.copInformant ? ' · มีสาย' : ''}</span>
+              <strong class="heat-pct ${heatCls}">${heatPct}%</strong>
+            </div>
+            <div class="heat-bar-track">
+              <div class="heat-bar-fill ${heatCls}" style="width: ${heatPct}%;"></div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="hud-wallet-row">
-        <div class="wallet-pill wallet-clean num">
-          <span class="wallet-label">เงิน / 5 ล้าน</span>
-          <span class="wallet-val">${fmtCompact(state.cleanCash)}</span>
-        </div>
-        <div class="wallet-pill wallet-dirty num">
-          <span class="wallet-label">เงินเทา</span>
-          <span class="wallet-val">${fmtCompact(state.dirtyCash)}</span>
+        <div class="hud-wallet-row">
+          <div class="wallet-pill wallet-clean num">
+            <span class="wallet-label">เงิน / 5 ล้าน</span>
+            <span class="wallet-val">${fmtCompact(state.cleanCash)}</span>
+          </div>
+          <div class="wallet-pill wallet-dirty num">
+            <span class="wallet-label">เงินเทา</span>
+            <span class="wallet-val">${fmtCompact(state.dirtyCash)}</span>
+          </div>
         </div>
       </div>
 
@@ -2003,7 +1957,7 @@ export function renderApp(root, state, uiState, timeSnap) {
         <span class="news-chevron" aria-hidden="true">›</span>
       </button>
 
-      ${renderMissionBar(state)}
+      ${renderMissionBar(state, uiState)}
     </header>
 
     ${renderBuildingStage(state, uiState)}
@@ -2021,7 +1975,7 @@ export function renderApp(root, state, uiState, timeSnap) {
         <span>${scriptsNavLabel}</span>
         ${badges.scripts ? '<span class="nav-dot" aria-label="แจ้งเตือนสคริปต์หรือคู่แข่ง"></span>' : ''}
       </button>
-      <button type="button" class="btn nav-btn speed-btn ${speedBtnCls}" data-action="cycle-speed">
+      <button type="button" class="btn nav-btn speed-btn ${speedBtnCls} ${uiState.tutorialStep === 'start_time' && !uiState.modal ? 'tutorial-spotlight' : ''}" data-action="cycle-speed">
         <span id="speed-label">${getSpeedLabel(timeSnap)}</span>
         <span class="speed-progress-track">
           <span class="speed-progress-fill" id="speed-progress-fill" style="width: ${Math.round(timeSnap.progress * 100)}%;"></span>
@@ -2030,23 +1984,114 @@ export function renderApp(root, state, uiState, timeSnap) {
     </nav>
 
     ${renderModal(state, uiState, unlocked, badges)}
+    ${renderTutorialGuideCard(state, uiState)}
   `;
 }
 
-function renderMissionBar(state) {
+function renderMissionBar(state, uiState = {}) {
   const status = getCurrentMissionStatus(state);
   if (status.allDone || !status.mission) return '';
   const m = status.mission;
+  const isTutorialMission = uiState.tutorialStep === 'claim_mission' && !uiState.modal;
   return `
-    <div class="mission-bar ${status.completed ? 'is-ready' : ''}" role="region" aria-label="ภารกิจบอส">
+    <div class="mission-bar ${status.completed ? 'is-ready' : ''} ${isTutorialMission ? 'tutorial-spotlight' : ''}" role="region" aria-label="ภารกิจบอส">
       <span class="mission-step num">ภารกิจ ${status.index + 1}/${status.total}</span>
       <span class="mission-title">${escapeHtml(m.title)}</span>
       ${
         status.completed
-          ? `<button type="button" class="mission-claim-btn" data-action="claim-mission">รับรางวัล</button>`
+          ? `<button type="button" class="mission-claim-btn ${isTutorialMission ? 'tutorial-spotlight-btn' : ''}" data-action="claim-mission">รับรางวัล</button>`
           : `<span class="mission-reward num">${escapeHtml(m.rewardLabel)}</span>`
       }
     </div>
+  `;
+}
+
+function renderTutorialGuideCard(state, uiState) {
+  const step = uiState.tutorialStep;
+  if (!step || state.ending || state.pendingEvent || uiState.monthlyReport || uiState.unlockNotice) {
+    return '';
+  }
+  if (uiState.modal) {
+    return '';
+  }
+
+  const hasOpsRoom = Object.values(state.rooms || {}).some((r) => ROOMS[r.type]?.zone === 'ops');
+  const hasFrontRoom = Object.values(state.rooms || {}).some((r) => ROOMS[r.type]?.zone === 'front');
+
+  const configs = {
+    build_ops: {
+      pos: uiState.modal === 'build' ? 'pos-bottom' : 'pos-bottom',
+      arrow: uiState.modal === 'build' ? '' : '▲',
+      text:
+        uiState.modal === 'build'
+          ? '1/6 · แตะปุ่มสีทองเพื่อสร้าง <strong>ห้องโทรพัสดุตกค้าง</strong> (โซนปั๊มเงินเทา)'
+          : '1/6 · แตะช่องว่างบนชั้น F2 เพื่อสร้าง <strong>ห้องโทรพัสดุตกค้าง</strong> (โซนปั๊มเงินเทา)',
+      ctaLabel: hasOpsRoom && uiState.modal !== 'build' ? 'มีห้องแล้ว · ถัดไป' : '',
+      ctaAction: 'tutorial-next'
+    },
+    build_front: {
+      pos: uiState.modal === 'build' ? 'pos-bottom' : 'pos-top',
+      arrow: uiState.modal === 'build' ? '' : '▼',
+      text:
+        uiState.modal === 'build'
+          ? '2/6 · แตะปุ่มสีทองเพื่อสร้าง <strong>ร้านซักรีด 24 ชม.</strong> ไว้ฟอกเงินเทาเป็นเงินสะอาด'
+          : '2/6 · เยี่ยม! สมชายเข้าประจำห้องแล้ว ทีนี้แตะชั้น F1 สร้าง <strong>ร้านซักรีด 24 ชม.</strong> เอาไว้ฟอกเงินเทาเป็นเงินสะอาด',
+      ctaLabel: hasFrontRoom && uiState.modal !== 'build' ? 'มีร้านแล้ว · ถัดไป' : '',
+      ctaAction: 'tutorial-next'
+    },
+    start_time: {
+      pos: 'pos-top',
+      arrow: '▼',
+      text: '3/6 · ฐานพร้อมแล้ว! กดปุ่ม <strong>▶ 1x</strong> ให้เวลาเดิน 1 สัปดาห์ เพื่อดูเงินเด้งจากทั้ง 2 ห้อง',
+      ctaLabel: '',
+      ctaAction: ''
+    },
+    explain_hud: {
+      pos: 'pos-bottom',
+      arrow: '▲',
+      text: '4/6 · เป้าหมายคือเก็บ <strong>เงิน</strong> ครบ 5 ล้าน และอย่าให้ <strong>ความเสี่ยง</strong> แตะ 100%! (ทริค: ซื้อของด้วย <strong>เงิน</strong> = ปลอดภัย, ซื้อด้วย <strong>เงินเทา</strong> = +ความเสี่ยง)',
+      ctaLabel: 'เข้าใจแล้ว · ถัดไป',
+      ctaAction: 'tutorial-next'
+    },
+    inspect_front: {
+      pos: 'pos-top',
+      arrow: '▼',
+      text: '5/6 · ทริคสำคัญ! แตะที่ <strong>ร้านบังหน้าชั้น F1</strong> เพื่อดูเพดานฟอกเนียน (ถ้าฟอกเกินเพดาน ความเสี่ยงจะพุ่ง)',
+      ctaLabel: 'ถัดไป',
+      ctaAction: 'tutorial-next'
+    },
+    claim_mission: {
+      pos: 'pos-bottom',
+      arrow: '▲',
+      text: '6/6 · ภารกิจแรกเสร็จแล้ว! กด <strong>รับรางวัล</strong> แล้วทำตามแถบภารกิจบอสเพื่อขยายอาณาจักรได้เลย',
+      ctaLabel: 'เริ่มเล่นเลย!',
+      ctaAction: 'tutorial-close'
+    }
+  };
+
+  const cfg = configs[step];
+  if (!cfg) return '';
+
+  return `
+    <aside class="tutorial-guide-card ${cfg.pos}" role="dialog" aria-live="polite" aria-label="ตัวช่วยสอนเล่น">
+      <div class="tutorial-guide-head">
+        <span class="tutorial-guide-badge">
+          ${cfg.arrow ? `<span class="tutorial-guide-arrow" aria-hidden="true">${cfg.arrow}</span>` : ''}
+          <span>จับมือสอน</span>
+        </span>
+        <button type="button" class="tutorial-guide-skip" data-action="tutorial-close">ข้ามบทสอน</button>
+      </div>
+      <p class="tutorial-guide-text">${cfg.text}</p>
+      ${
+        cfg.ctaLabel
+          ? `<div class="tutorial-guide-actions">
+              <button type="button" class="btn btn-amber tutorial-guide-cta" data-action="${cfg.ctaAction}">
+                ${escapeHtml(cfg.ctaLabel)}
+              </button>
+            </div>`
+          : ''
+      }
+    </aside>
   `;
 }
 

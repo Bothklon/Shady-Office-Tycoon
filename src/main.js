@@ -85,9 +85,10 @@ const uiState = {
   bossName: gameState.bossName || 'บอสใหญ่',
   selectedArchetype: gameState.archetype || 'sales',
   hasSavedGame: Boolean(savedGame),
-  modal: inAppInfo.isInApp ? 'inapp' : null, // null | "tutorial" | "build" | "room" | "staff" | "scripts" | "codex" | "settings" | "donate" | "inapp"
-  tutorialStep: 0,
+  modal: inAppInfo.isInApp ? 'inapp' : null, // null | "build" | "room" | "staff" | "scripts" | "codex" | "settings" | "donate" | "inapp" | "news" | "room_event"
+  tutorialStep: null, // null | "build_ops" | "build_front" | "start_time" | "explain_hud" | "inspect_front" | "claim_mission"
   tutorialReturnSpeed: null,
+  pendingBuildSlotKey: null,
   inAppName: inAppInfo.appName,
   audioPrefs: audioCtrl.getPrefs(),
   promoCodeDraft: '',
@@ -140,8 +141,56 @@ function makeUnlockNotice(tier) {
   };
 }
 
+const TUTORIAL_FLOW = [
+  'build_ops',
+  'build_front',
+  'start_time',
+  'explain_hud',
+  'inspect_front',
+  'claim_mission'
+];
+
+function prepareEmptyStarterForTutorial(state) {
+  const next = JSON.parse(JSON.stringify(state));
+  next.rooms = {};
+  next.dirtyCash = 43_000; // 25,000 base + 10,000 parcel_call + 8,000 laundry
+  next.heat = 0;
+  if (Array.isArray(next.staff) && next.staff[0]) {
+    next.staff[0].roomKey = null;
+  }
+  return next;
+}
+
+function finishBuildRoom(roomKey, roomType) {
+  const res = buildRoom(gameState, roomKey, roomType, uiState.payWallet);
+  if (!res.ok) return false;
+  let nextState = res.state;
+
+  if (uiState.tutorialStep === 'build_ops' && roomType === 'parcel_call') {
+    const freeStaff = (nextState.staff || []).find((s) => !s.roomKey);
+    if (freeStaff) {
+      const assigned = assignStaff(nextState, freeStaff.id, roomKey);
+      if (assigned.ok) nextState = assigned.state;
+    }
+    nextState.heat = 0;
+    uiState.tutorialStep = 'build_front';
+  } else if (uiState.tutorialStep === 'build_front' && roomType === 'laundry') {
+    nextState.heat = 0;
+    uiState.tutorialStep = 'start_time';
+    timeCtrl.setSpeed(0);
+  }
+
+  uiState.modal = null;
+  uiState.placementRoomType = null;
+  uiState.pendingBuildSlotKey = null;
+  audioCtrl.playSfx('build');
+  commitState(nextState);
+  return true;
+}
+
 function syncPauseFlags() {
-  timeCtrl.setPauseFlag('modalOpen', uiState.screen !== 'play' || Boolean(uiState.modal));
+  const tutorialPaused = Boolean(uiState.tutorialStep) && uiState.tutorialStep !== 'start_time';
+  timeCtrl.setPauseFlag('modalOpen', uiState.screen !== 'play' || Boolean(uiState.modal) || tutorialPaused);
   timeCtrl.setPauseFlag('eventPending', Boolean(gameState.pendingEvent));
   timeCtrl.setPauseFlag('monthlyReportOpen', Boolean(uiState.monthlyReport));
   timeCtrl.setPauseFlag('unlockNoticeOpen', Boolean(uiState.unlockNotice));
@@ -152,20 +201,26 @@ function syncPauseFlags() {
 
 function openTutorial(defaultReturnSpeed = null) {
   uiState.tutorialReturnSpeed =
-    typeof defaultReturnSpeed === 'number' ? defaultReturnSpeed : timeCtrl.getSnapshot().speed;
-  uiState.tutorialStep = 0;
-  uiState.modal = 'tutorial';
+    typeof defaultReturnSpeed === 'number' ? defaultReturnSpeed : timeCtrl.getSnapshot().speed || 1;
+  uiState.tutorialStep = 'build_ops';
+  uiState.modal = null;
   uiState.placementRoomType = null;
+  uiState.pendingBuildSlotKey = null;
   uiState.confirmFireStaffId = null;
   uiState.statusMsg = '';
   uiState.statusError = false;
+  resetBubbleTimer();
+  timeCtrl.setSpeed(0);
 }
 
 function closeTutorial() {
   markTutorialSeen();
-  uiState.modal = null;
+  uiState.tutorialStep = null;
+  uiState.pendingBuildSlotKey = null;
   const targetSpeed =
-    typeof uiState.tutorialReturnSpeed === 'number' ? uiState.tutorialReturnSpeed : 1;
+    typeof uiState.tutorialReturnSpeed === 'number' && uiState.tutorialReturnSpeed > 0
+      ? uiState.tutorialReturnSpeed
+      : 1;
   uiState.tutorialReturnSpeed = null;
   timeCtrl.setSpeed(targetSpeed);
   render();
@@ -228,21 +283,29 @@ root.addEventListener('click', (e) => {
   }
 
   if (action === 'start-new-game') {
-    gameState = createInitialState({
+    let initial = createInitialState({
       bossName: uiState.bossName.trim() || 'บอสใหญ่',
       archetype: uiState.selectedArchetype
     });
+    const runTutorial = !hasSeenTutorial();
+    if (runTutorial) {
+      initial = prepareEmptyStarterForTutorial(initial);
+    }
+    gameState = initial;
     writeLocalSave(gameState);
     uiState.hasSavedGame = true;
     uiState.screen = 'play';
     uiState.modal = null;
     uiState.monthlyReport = null;
     uiState.placementRoomType = null;
+    uiState.pendingBuildSlotKey = null;
     resetBubbleTimer();
     timeCtrl.resetProgress();
-    timeCtrl.setSpeed(1);
-    if (!hasSeenTutorial()) {
+    if (runTutorial) {
       openTutorial(1);
+    } else {
+      uiState.tutorialStep = null;
+      timeCtrl.setSpeed(1);
     }
     render();
     return;
@@ -256,9 +319,12 @@ root.addEventListener('click', (e) => {
       uiState.modal = null;
       uiState.monthlyReport = null;
       uiState.placementRoomType = null;
+      uiState.pendingBuildSlotKey = null;
       timeCtrl.resetProgress();
       if (!hasSeenTutorial()) {
         openTutorial(timeCtrl.getSnapshot().speed || 1);
+      } else {
+        uiState.tutorialStep = null;
       }
       render();
     }
@@ -271,27 +337,16 @@ root.addEventListener('click', (e) => {
     return;
   }
 
-  if (action === 'tutorial-prev') {
-    uiState.tutorialStep = Math.max(0, (uiState.tutorialStep || 0) - 1);
-    render();
-    return;
-  }
-
   if (action === 'tutorial-next') {
-    if ((uiState.tutorialStep || 0) < 2) {
-      uiState.tutorialStep = (uiState.tutorialStep || 0) + 1;
+    const idx = TUTORIAL_FLOW.indexOf(uiState.tutorialStep);
+    if (idx >= 0 && idx < TUTORIAL_FLOW.length - 1) {
+      uiState.tutorialStep = TUTORIAL_FLOW[idx + 1];
+      if (uiState.tutorialStep === 'start_time') {
+        timeCtrl.setSpeed(0);
+      }
       render();
     } else {
       closeTutorial();
-    }
-    return;
-  }
-
-  if (action === 'tutorial-goto') {
-    const step = Number(btn.dataset.step);
-    if (Number.isInteger(step) && step >= 0 && step <= 2) {
-      uiState.tutorialStep = step;
-      render();
     }
     return;
   }
@@ -312,7 +367,11 @@ root.addEventListener('click', (e) => {
   }
 
   if (action === 'cycle-speed') {
-    timeCtrl.cycleSpeed();
+    if (uiState.tutorialStep === 'start_time') {
+      timeCtrl.setSpeed(1);
+    } else {
+      timeCtrl.cycleSpeed();
+    }
     render();
     return;
   }
@@ -384,11 +443,15 @@ root.addEventListener('click', (e) => {
   if (action === 'open-room') {
     uiState.selectedRoomKey = btn.dataset.roomKey;
     uiState.modal = 'room';
+    if (uiState.tutorialStep === 'inspect_front' && String(btn.dataset.roomKey || '').startsWith('F1_')) {
+      uiState.tutorialStep = 'claim_mission';
+    }
     render();
     return;
   }
 
   if (action === 'open-build-for-slot') {
+    uiState.pendingBuildSlotKey = btn.dataset.roomKey || null;
     uiState.modal = 'build';
     render();
     return;
@@ -401,7 +464,12 @@ root.addEventListener('click', (e) => {
   }
 
   if (action === 'start-placement') {
-    uiState.placementRoomType = btn.dataset.roomType;
+    const roomType = btn.dataset.roomType;
+    if (uiState.pendingBuildSlotKey && finishBuildRoom(uiState.pendingBuildSlotKey, roomType)) {
+      return;
+    }
+    uiState.pendingBuildSlotKey = null;
+    uiState.placementRoomType = roomType;
     uiState.modal = null;
     render();
     return;
@@ -409,17 +477,16 @@ root.addEventListener('click', (e) => {
 
   if (action === 'cancel-placement') {
     uiState.placementRoomType = null;
+    uiState.pendingBuildSlotKey = null;
     render();
     return;
   }
 
   if (action === 'place-room-slot') {
-    const res = buildRoom(gameState, btn.dataset.roomKey, uiState.placementRoomType, uiState.payWallet);
-    uiState.placementRoomType = null;
-    if (res.ok) {
-      audioCtrl.playSfx('build');
-      commitState(res.state);
-    } else render();
+    if (!finishBuildRoom(btn.dataset.roomKey, uiState.placementRoomType)) {
+      uiState.placementRoomType = null;
+      render();
+    }
     return;
   }
 
@@ -796,6 +863,11 @@ root.addEventListener('click', (e) => {
     const res = claimMissionReward(gameState);
     if (res.ok) {
       audioCtrl.playSfx('unlock');
+      if (uiState.tutorialStep === 'claim_mission') {
+        markTutorialSeen();
+        uiState.tutorialStep = null;
+        timeCtrl.setSpeed(1);
+      }
       commitState(res.state);
     }
     return;
@@ -850,6 +922,9 @@ function loop(now) {
     if (uiState.activeBubble && !gameState.rooms[uiState.activeBubble.roomKey]) {
       resetBubbleTimer();
     }
+    if (uiState.tutorialStep === 'start_time') {
+      uiState.tutorialStep = 'explain_hud';
+    }
     writeLocalSave(gameState);
     uiState.hasSavedGame = true;
     render();
@@ -861,7 +936,7 @@ function loop(now) {
     if (fill) {
       fill.style.width = `${Math.round(timeCtrl.getProgress() * 100)}%`;
     }
-    if (timeCtrl.isRunning() && !gameState.ending) {
+    if (timeCtrl.isRunning() && !gameState.ending && !uiState.tutorialStep) {
       const safeDt = Math.max(0, Math.min(250, Number(dt) || 0));
       if (uiState.activeBubble) {
         uiState.activeBubble.remainingMs -= safeDt;
