@@ -942,7 +942,7 @@ const TUTORIAL_CARDS = [
     badge: '3 · บริหารทีม',
     title: 'จัดคนเข้าห้อง & สลับมุกใหม่',
     bodyHtml:
-      'กดปุ่ม <strong>พนักงาน</strong> เพื่อส่งคนเข้าห้อง (ห้องไม่มีคน = ปิดไฟว่างงาน) และกดปุ่ม <strong>สคริปต์</strong> เปลี่ยนมุกใหม่เมื่อมุกเก่าเริ่มซ้ำ ไม่งั้นรายได้จะตก!'
+      'กดปุ่ม <strong>พนักงาน</strong> เพื่อส่งคนเข้าห้อง (ห้องไม่มีคน = รายได้ตกเหลือ 60%) และกดปุ่ม <strong>สคริปต์</strong> เปลี่ยนมุกใหม่เมื่อมุกเก่าเริ่มซ้ำ ไม่งั้นรายได้จะตก!'
   }
 ];
 
@@ -1164,7 +1164,7 @@ function renderModal(state, uiState, unlocked, badges) {
       },
       B_ARRESTED: {
         title: 'ฉากจบ 2: กินข้าวแดง (จบเกม)',
-        desc: 'แผนสะดุดก่อนถึงฝั่งฝัน เกจตำรวจทะลุหรือเวลา 5 ปีหมดลงโดยเงินยังไม่ถึง 5,000,000 บาท'
+        desc: 'แผนสะดุดก่อนถึงฝั่งฝัน ความเสี่ยงทะลุหรือเวลา 5 ปีหมดลงโดยเงินยังไม่ถึง 5,000,000 บาท'
       }
     }[state.ending];
 
@@ -1215,7 +1215,7 @@ function renderModal(state, uiState, unlocked, badges) {
               <h2>${escapeHtml(ev.title)}</h2>
             </div>
             <div class="modal-body">
-              <p style="margin:0;">${escapeHtml(ev.text)}</p>
+              <p style="margin:0;">${escapeHtml(String(ev.text || '').replace('เกจความร้อนทะลุ 100%!', 'ความเสี่ยงทะลุ 100%!'))}</p>
               <div class="section-box num">
                 <div class="row-between"><span>เงินเทาที่มี</span><strong>${fmtFull(state.dirtyCash)} บาท</strong></div>
                 <div class="row-between"><span>หนี้นอกระบบ</span><strong>${fmtFull(state.debt)} / ${fmtFull(ECONOMY.MAX_DEBT)}</strong></div>
@@ -1229,7 +1229,7 @@ function renderModal(state, uiState, unlocked, badges) {
               ${
                 canLoan && state.dirtyCash < Math.min(bribeCost, relocCost)
                   ? `<button type="button" class="btn btn-block" data-action="take-loan">
-                      กู้นอกระบบด่วน (+30,000 เงินเทา / ดอก 10%)
+                      กู้นอกระบบด่วน (+30,000 เทา / ดอก 10%)
                     </button>`
                   : ''
               }

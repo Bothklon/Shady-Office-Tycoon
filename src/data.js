@@ -57,7 +57,7 @@ export const ECONOMY = {
 export const ARCHETYPES = {
   sales: {
     id: 'sales',
-    name: 'สายเซลส์ขายตรงเก่า',
+    name: 'อดีตเซลส์ขายตรง',
     desc: 'สคริปต์ความสดใหม่ตกช้าลง 20%, รายได้คอลเซ็นเตอร์ +10%',
     freshnessDecayMult: 0.8,
     opsIncomeMult: 1.1,
@@ -437,7 +437,7 @@ export const NEWS_POOL = [
   },
   {
     id: 'news_police_campaign',
-    text: 'สัปดาห์รณรงค์รู้ทันมุกเก่า! เกจตำรวจพุ่งไวขึ้น +25%',
+    text: 'สัปดาห์รณรงค์รู้ทันมุกเก่า! ความเสี่ยงพุ่งไวขึ้น +25%',
     effectType: 'heat_mult',
     value: 1.25,
     weeksLeft: 3
@@ -451,7 +451,7 @@ export const NEWS_POOL = [
   },
   {
     id: 'news_sim_crackdown',
-    text: 'ค่ายมือถือตรวจเข้มซิมลงทะเบียนปลอม ต้นทุนอารมณ์ตึงเล็กน้อย',
+    text: 'ค่ายมือถือตรวจเข้มซิมผี! ความเสี่ยงพุ่งไวขึ้น +15%',
     effectType: 'heat_mult',
     value: 1.15,
     weeksLeft: 2
@@ -474,7 +474,7 @@ export const EVENTS_POOL = [
     isVictimScold: true,
     choices: [
       {
-        label: 'เลี้ยงชานมปลอบใจ (-3,000 เงินเทา, ขวัญ +6)',
+        label: 'เลี้ยงชานมปลอบใจ (-3,000 เทา, ขวัญ +6)',
         dirtyCash: -3_000,
         morale: 6,
         heat: 0
@@ -494,7 +494,7 @@ export const EVENTS_POOL = [
     isVictimScold: false,
     choices: [
       {
-        label: 'ยิงโฆษณาโปรซักฟรีกลบกระแส (-8,000 เงินเทา, ความเสี่ยง -5)',
+        label: 'ยิงโฆษณาโปรซักฟรีกลบกระแส (-8,000 เทา, ความเสี่ยง -5)',
         dirtyCash: -8_000,
         morale: 2,
         heat: -5
@@ -514,13 +514,13 @@ export const EVENTS_POOL = [
     isVictimScold: false,
     choices: [
       {
-        label: 'ขายสูตรอาหารต่อเลย! (+6,000 เงิน, ขวัญ +4)',
+        label: 'ขายสูตรอาหารต่อเลย! (+6,000 บาท, ขวัญ +4)',
         cleanCash: 6_000,
         morale: 4,
         heat: -2
       },
       {
-        label: 'รีบดึงกลับเข้าสคริปต์เดิม (+5,000 เงินเทา, ความเสี่ยง +3)',
+        label: 'รีบดึงกลับเข้าสคริปต์เดิม (+5,000 เทา, ความเสี่ยง +3)',
         dirtyCash: 5_000,
         morale: 0,
         heat: 3
@@ -534,7 +534,7 @@ export const EVENTS_POOL = [
     isVictimScold: false,
     choices: [
       {
-        label: 'บอสเลี้ยงเอง! (-4,000 เงินเทา, ขวัญ +12, ภักดี +8)',
+        label: 'บอสเลี้ยงเอง! (-4,000 เทา, ขวัญ +12, ภักดี +8)',
         dirtyCash: -4_000,
         morale: 12,
         loyaltyAll: 8,
