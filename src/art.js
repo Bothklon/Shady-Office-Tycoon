@@ -3167,12 +3167,12 @@ export function renderEmptySlotSvg(canPlace = false) {
         ${pmL('M109 73q5-5 10 0', '#544E47', 1)}
       </g>
 
-      <!-- Center Paper-Cut "+ สร้างห้อง" Stamp Pill -->
-      <g transform="translate(26, 41)">
-        ${pmSh(pmR(1.5, 2, 96, 23), 0.34)}
-        <rect x="0" y="0" width="96" height="23" rx="5" fill="${badgeBg}" stroke="${badgeBorder}" stroke-width="1.6"/>
-        <rect x="2.5" y="2.5" width="91" height="18" rx="3.2" fill="none" stroke="${badgeBorder}" stroke-width="0.7" opacity="0.45"/>
-        <text x="48" y="15.3" text-anchor="middle" fill="#FFFDF7" font-size="11.2" font-weight="800">${badgeText}</text>
+      <!-- Center Paper-Cut "+ สร้างห้อง" Stamp Pill (~20% larger for mobile readability) -->
+      <g transform="translate(16, 38)">
+        ${pmSh(pmR(1.8, 2.2, 116, 28), 0.36)}
+        <rect x="0" y="0" width="116" height="28" rx="6" fill="${badgeBg}" stroke="${badgeBorder}" stroke-width="1.8"/>
+        <rect x="3" y="3" width="110" height="22" rx="3.8" fill="none" stroke="${badgeBorder}" stroke-width="0.8" opacity="0.48"/>
+        <text x="58" y="18.8" text-anchor="middle" fill="#FFFDF7" font-size="13.5" font-weight="800">${badgeText}</text>
       </g>
 
       ${pmPosts(postCol)}
@@ -3191,29 +3191,57 @@ export function renderStreetSceneSvg(heat) {
   const h = Number(heat) || 0;
 
   const streetBase = (walkCol, roadCol, curbCol, dashCol, lampGlow = '#FFE6A0') => `
-    <rect x="0" y="0" width="360" height="24" fill="${walkCol}"/>
-    ${pmL('M0 11.5h360M45 0v24M95 0v24M145 0v24M195 0v24M245 0v24M295 0v24M340 0v24', '#8C8173', 0.75)}
-    <!-- Sidewalk Props: Left Streetlamp + Right Trash Bin & Bollard (no pedestrians) -->
+    <!-- Full-Bleed Sidewalk (y=0..29) -->
+    <rect x="0" y="0" width="360" height="29" fill="${walkCol}"/>
+    ${pmL('M0 14h360M45 0v29M95 0v29M145 0v29M195 0v29M245 0v29M295 0v29M340 0v29', '#8C8173', 0.8)}
+
+    <!-- Left Streetlamp (~2x scale, grounded on sidewalk with dimensional hood & subtle flat glow) -->
     <g>
-      <rect x="15" y="2" width="3.5" height="21" fill="#46413C" stroke="${PM_INK}" stroke-width="1"/>
-      <path d="M16.5 4h11l-2 3.5h-9z" fill="#59534D" stroke="${PM_INK}" stroke-width="0.9"/>
-      <ellipse cx="23.5" cy="8.2" rx="3.5" ry="1.6" fill="${lampGlow}"/>
-      <rect x="12.5" y="20" width="8.5" height="3.5" rx="1" fill="#3B3632" stroke="${PM_INK}" stroke-width="0.9"/>
+      <polygon points="34,11 19,29 50,29" fill="${lampGlow}" opacity="0.16"/>
+      <ellipse cx="22" cy="28.5" rx="9" ry="2.2" fill="${PM_INK}" opacity="0.22"/>
+      <rect x="19" y="3" width="5.5" height="24.5" rx="1" fill="#46413C" stroke="${PM_INK}" stroke-width="1.2"/>
+      <rect x="16" y="22.5" width="11.5" height="5.5" rx="1.4" fill="#3B3632" stroke="${PM_INK}" stroke-width="1.2"/>
+      <path d="M21 5.5h17l-3.5 5.5h-13.5z" fill="#59534D" stroke="${PM_INK}" stroke-width="1.15" stroke-linejoin="round"/>
+      <ellipse cx="32.5" cy="11.5" rx="5.5" ry="2.4" fill="${lampGlow}" stroke="${PM_INK}" stroke-width="0.8"/>
     </g>
+
+    <!-- Right Streetlamp (balanced counterpart on right edge) -->
     <g>
-      <rect x="330" y="10" width="11" height="13" rx="1.5" fill="#5F706D" stroke="${PM_INK}" stroke-width="1"/>
-      <rect x="329" y="8.5" width="13" height="2.8" rx="1" fill="#485654" stroke="${PM_INK}" stroke-width="0.9"/>
-      <line x1="333" y1="13" x2="333" y2="20" stroke="#364240" stroke-width="0.9"/>
-      <line x1="338" y1="13" x2="338" y2="20" stroke="#364240" stroke-width="0.9"/>
-      <rect x="315" y="14" width="4" height="9" rx="1" fill="#B89F7A" stroke="${PM_INK}" stroke-width="0.9"/>
-      <rect x="315" y="16" width="4" height="2.2" fill="#C84637"/>
+      <polygon points="328,11 312,29 343,29" fill="${lampGlow}" opacity="0.15"/>
+      <ellipse cx="340" cy="28.5" rx="8.5" ry="2.1" fill="${PM_INK}" opacity="0.22"/>
+      <rect x="337" y="3" width="5.5" height="24.5" rx="1" fill="#46413C" stroke="${PM_INK}" stroke-width="1.2"/>
+      <rect x="334" y="22.5" width="11.5" height="5.5" rx="1.4" fill="#3B3632" stroke="${PM_INK}" stroke-width="1.2"/>
+      <path d="M340 5.5h-17l3.5 5.5h13.5z" fill="#59534D" stroke="${PM_INK}" stroke-width="1.15" stroke-linejoin="round"/>
+      <ellipse cx="328.5" cy="11.5" rx="5.5" ry="2.4" fill="${lampGlow}" stroke="${PM_INK}" stroke-width="0.8"/>
     </g>
-    <!-- Curb Strip -->
-    <rect x="0" y="23.5" width="360" height="4.5" fill="${curbCol}" stroke="${PM_INK}" stroke-width="1.2"/>
-    ${[14, 64, 114, 164, 214, 264, 314].map((cx) => `<rect x="${cx}" y="24.1" width="24" height="3.2" fill="#FFFDF7" opacity="0.72"/>`).join('')}
-    <!-- Asphalt Road -->
-    <rect x="0" y="28" width="360" height="40" fill="${roadCol}"/>
-    <line x1="8" y1="49" x2="352" y2="49" stroke="${dashCol}" stroke-width="2.2" stroke-dasharray="16 12" opacity="0.75"/>
+
+    <!-- Right Sidewalk Props: Red Postbox & Trash Bin (~1.9x larger, clear mobile detail) -->
+    <g>
+      <!-- Classic Red Postbox (ตู้ไปรษณีย์แดง) -->
+      <ellipse cx="286" cy="28.5" rx="8.5" ry="2.1" fill="${PM_INK}" opacity="0.24"/>
+      <rect x="279" y="10" width="14" height="18" rx="2.5" fill="#C83E32" stroke="${PM_INK}" stroke-width="1.2"/>
+      <path d="M278 10.5q8-6 16 0z" fill="#A93026" stroke="${PM_INK}" stroke-width="1.15" stroke-linejoin="round"/>
+      <rect x="281.5" y="12.8" width="9" height="2.4" rx="0.8" fill="#231A14"/>
+      <rect x="280.5" y="17.5" width="11" height="4.5" rx="0.8" fill="#F8F3E6" stroke="${PM_INK}" stroke-width="0.7"/>
+      <rect x="277.5" y="25.5" width="17" height="3" rx="0.9" fill="#3B3632" stroke="${PM_INK}" stroke-width="1"/>
+
+      <!-- Detailed Sidewalk Trash Bin (ถังขยะ) -->
+      <ellipse cx="311" cy="28.5" rx="10" ry="2.2" fill="${PM_INK}" opacity="0.24"/>
+      <rect x="302" y="10" width="18" height="18" rx="2.2" fill="#536966" stroke="${PM_INK}" stroke-width="1.2"/>
+      <path d="M300.5 10.5h21l-1.5-4.5h-18z" fill="#3F524F" stroke="${PM_INK}" stroke-width="1.15" stroke-linejoin="round"/>
+      <rect x="306.5" y="7.2" width="9" height="2.2" rx="0.8" fill="#231A14"/>
+      <line x1="306.5" y1="13.5" x2="306.5" y2="24.5" stroke="#2D3C3A" stroke-width="1.2"/>
+      <line x1="311" y1="13.5" x2="311" y2="24.5" stroke="#2D3C3A" stroke-width="1.2"/>
+      <line x1="315.5" y1="13.5" x2="315.5" y2="24.5" stroke="#2D3C3A" stroke-width="1.2"/>
+    </g>
+
+    <!-- Curb Strip (y=28.5..33.5) -->
+    <rect x="0" y="28.5" width="360" height="5" fill="${curbCol}" stroke="${PM_INK}" stroke-width="1.2"/>
+    ${[14, 64, 114, 164, 214, 264, 314].map((cx) => `<rect x="${cx}" y="29.2" width="24" height="3.5" fill="#FFFDF7" opacity="0.75"/>`).join('')}
+
+    <!-- Asphalt Road (y=33.5..76) -->
+    <rect x="0" y="33.5" width="360" height="42.5" fill="${roadCol}"/>
+    <line x1="8" y1="55" x2="352" y2="55" stroke="${dashCol}" stroke-width="2.4" stroke-dasharray="16 12" opacity="0.78"/>
   `;
 
   if (h >= 80) {
@@ -3221,16 +3249,16 @@ export function renderStreetSceneSvg(heat) {
       cls: 'heat-high',
       caption: 'ความเสี่ยง 80%+ · รถสายตรวจจอดเปิดไฟไซเรนตรวจพื้นที่หน้าตึก',
       svg: `
-        <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
+        <svg class="street-svg" viewBox="0 0 360 76" preserveAspectRatio="xMidYMid slice" width="100%" height="76" pointer-events="none" aria-hidden="true">
           ${streetBase('#9B9082', '#312F2E', '#C84637', '#E8B84A', '#FFD394')}
 
-          <!-- Parked Police Patrol Car with Flashing Red-Blue Siren (Paper-Cut Cream Backing) -->
-          <g transform="translate(42, 17)">
+          <!-- Parked Police Patrol Car (full road-lane scale, Paper-Cut Cream Backing) -->
+          <g transform="translate(36, 20) scale(1.12)">
             <ellipse cx="68" cy="41" rx="64" ry="5" fill="${PM_INK}" opacity="0.32"/>
             <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="${PM_CREAM}" stroke="${PM_CREAM}" stroke-width="4" stroke-linejoin="round"/>
             <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="#F8F3E6" stroke="${PM_INK}" stroke-width="1.8" stroke-linejoin="round"/>
             <rect x="4" y="25" width="130" height="6.5" fill="#B8362C"/>
-            <text x="68" y="30.2" text-anchor="middle" fill="#FFFDF7" font-size="6.2" font-weight="800">สายตรวจ</text>
+            <text x="68" y="30.2" text-anchor="middle" fill="#FFFDF7" font-size="6.4" font-weight="800">สายตรวจ</text>
             <polygon points="30,9 58,9 58,18 18,18" fill="#414B5C" stroke="${PM_INK}" stroke-width="1.2"/>
             <polygon points="64,9 93,9 108,18 64,18" fill="#414B5C" stroke="${PM_INK}" stroke-width="1.2"/>
             <path d="M36 9h5l-6 9h-5zM74 9h5l-6 9h-5z" fill="#FFFDF7" opacity="0.25"/>
@@ -3248,12 +3276,12 @@ export function renderStreetSceneSvg(heat) {
           </g>
 
           <!-- Radio Signal Arcs + Callout Tag -->
-          <g transform="translate(216, 12)">
-            ${pmL('M-10 10q-4 4 0 8M-15 7q-6 7 0 14', '#EF4444', 1.5)}
-            ${pmSh(pmR(1.5, 1.5, 92, 21), 0.28)}
-            ${pmK(pmR(0, 0, 92, 21), '#2B2528', 1.3)}
-            ${pmL(pmR(2, 2, 88, 17), '#EF4444', 1)}
-            <text x="46" y="14" text-anchor="middle" fill="#FFFDF7" font-size="9.8" font-weight="800">ว.2 ตรวจพื้นที่</text>
+          <g transform="translate(216, 36)">
+            ${pmL('M-10 10q-4 4 0 8M-15 7q-6 7 0 14', '#EF4444', 1.6)}
+            ${pmSh(pmR(1.5, 1.5, 96, 22), 0.28)}
+            ${pmK(pmR(0, 0, 96, 22), '#2B2528', 1.3)}
+            ${pmL(pmR(2, 2, 92, 18), '#EF4444', 1)}
+            <text x="48" y="14.6" text-anchor="middle" fill="#FFFDF7" font-size="10.2" font-weight="800">ว.2 ตรวจพื้นที่</text>
           </g>
         </svg>
       `
@@ -3265,11 +3293,11 @@ export function renderStreetSceneSvg(heat) {
       cls: 'heat-mid',
       caption: 'ความเสี่ยง 50–79% · รถตู้ติดฟิล์มดำจอดนิ่งหน้าตึก + แสงแฟลชเพจแฉ',
       svg: `
-        <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
+        <svg class="street-svg" viewBox="0 0 360 76" preserveAspectRatio="xMidYMid slice" width="100%" height="76" pointer-events="none" aria-hidden="true">
           ${streetBase('#A89D8D', '#3B3835', '#D98E2B', '#EFE8D8', '#FFE49E')}
 
-          <!-- Parked Black Tinted Van (Paper-Cut Cream Backing) -->
-          <g transform="translate(52, 15)">
+          <!-- Parked Black Tinted Van (full road-lane scale, Paper-Cut Cream Backing) -->
+          <g transform="translate(42, 17) scale(1.12)">
             <ellipse cx="70" cy="45" rx="66" ry="5" fill="${PM_INK}" opacity="0.34"/>
             <path d="M6 10q0-6 7-6h90l22 14q7 2 7 9v14H6z" fill="${PM_CREAM}" stroke="${PM_CREAM}" stroke-width="4" stroke-linejoin="round"/>
             <path d="M6 10q0-6 7-6h90l22 14q7 2 7 9v14H6z" fill="#2A282E" stroke="${PM_INK}" stroke-width="1.8" stroke-linejoin="round"/>
@@ -3297,12 +3325,12 @@ export function renderStreetSceneSvg(heat) {
           </g>
 
           <!-- Speech Callout Tag -->
-          <g transform="translate(212, 12)">
+          <g transform="translate(216, 36)">
             ${pmL('M-16 14L-3 11', '#FFE066', 1.6)}
-            ${pmSh(pmR(1.5, 1.5, 96, 21), 0.28)}
-            ${pmK(pmR(0, 0, 96, 21), '#2B2528', 1.3)}
-            ${pmL(pmR(2, 2, 92, 17), '#FFE066', 1)}
-            <text x="48" y="14" text-anchor="middle" fill="#FFE066" font-size="9.8" font-weight="800">แชะ!! เพจแฉ</text>
+            ${pmSh(pmR(1.5, 1.5, 98, 22), 0.28)}
+            ${pmK(pmR(0, 0, 98, 22), '#2B2528', 1.3)}
+            ${pmL(pmR(2, 2, 94, 18), '#FFE066', 1)}
+            <text x="49" y="14.6" text-anchor="middle" fill="#FFE066" font-size="10.2" font-weight="800">แชะ!! เพจแฉ</text>
           </g>
         </svg>
       `
@@ -3314,7 +3342,7 @@ export function renderStreetSceneSvg(heat) {
     cls: '',
     caption: 'ความเสี่ยงปกติ · ถนนหน้าตึกเงียบสงบดี ไม่มีเหตุผิดปกติ',
     svg: `
-      <svg class="street-svg" viewBox="0 0 360 68" width="100%" height="68" pointer-events="none" aria-hidden="true">
+      <svg class="street-svg" viewBox="0 0 360 76" preserveAspectRatio="xMidYMid slice" width="100%" height="76" pointer-events="none" aria-hidden="true">
         ${streetBase('#B8AD9B', '#46433F', '#7A7268', '#EFE8D8')}
       </svg>
     `

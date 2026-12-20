@@ -1771,7 +1771,7 @@ export function renderApp(root, state, uiState, timeSnap) {
 
     <nav class="bottom-bar" aria-label="เมนูหลัก">
       <button type="button" class="btn nav-btn" data-action="open-modal" data-modal="build">
-        <span>สร้าง/อัปห้อง</span>
+        <span>สร้างห้อง</span>
         ${badges.build ? '<span class="nav-dot" aria-label="อัปเกรดหรือย้ายฐานได้"></span>' : ''}
       </button>
       <button type="button" class="btn nav-btn" data-action="open-modal" data-modal="staff">
