@@ -3253,7 +3253,7 @@ export function renderStreetSceneSvg(heat) {
           ${streetBase('#9B9082', '#312F2E', '#C84637', '#E8B84A', '#FFD394')}
 
           <!-- Parked Police Patrol Car (full road-lane scale, Paper-Cut Cream Backing) -->
-          <g transform="translate(36, 20) scale(1.12)">
+          <g transform="translate(36, 20) scale(1.08)">
             <ellipse cx="68" cy="41" rx="64" ry="5" fill="${PM_INK}" opacity="0.32"/>
             <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="${PM_CREAM}" stroke="${PM_CREAM}" stroke-width="4" stroke-linejoin="round"/>
             <path d="M12 18L28 6h68l18 12h16q5 0 5 5v14H3V23q0-5 5-5z" fill="#F8F3E6" stroke="${PM_INK}" stroke-width="1.8" stroke-linejoin="round"/>
@@ -3297,7 +3297,7 @@ export function renderStreetSceneSvg(heat) {
           ${streetBase('#A89D8D', '#3B3835', '#D98E2B', '#EFE8D8', '#FFE49E')}
 
           <!-- Parked Black Tinted Van (full road-lane scale, Paper-Cut Cream Backing) -->
-          <g transform="translate(42, 17) scale(1.12)">
+          <g transform="translate(42, 17) scale(1.08)">
             <ellipse cx="70" cy="45" rx="66" ry="5" fill="${PM_INK}" opacity="0.34"/>
             <path d="M6 10q0-6 7-6h90l22 14q7 2 7 9v14H6z" fill="${PM_CREAM}" stroke="${PM_CREAM}" stroke-width="4" stroke-linejoin="round"/>
             <path d="M6 10q0-6 7-6h90l22 14q7 2 7 9v14H6z" fill="#2A282E" stroke="${PM_INK}" stroke-width="1.8" stroke-linejoin="round"/>
